@@ -1,56 +1,50 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Web;
 using System.Web.UI;
-using System.Web.UI.WebControls;
-using System.Data.SqlClient;
-using System.Configuration;
-namespace MyProject
+
+namespace EDUBox
 {
     public partial class MyanCharTypo : System.Web.UI.Page
     {
+        private const string Language = "my";
 
-        SqlConnection con = new SqlConnection(@"Data Source=(LocalDB)\v11.0;AttachDbFilename='D:\EduBox (2)final\EduBox\HH\MyProject\MyProject\App_Data\Quiz.mdf';Integrated Security=True");
+        private const string FallbackText =
+            "မြန်မာနိုင်ငံသည် အရှေ့တောင်အာရှတွင် တည်ရှိသည်။ နေ့စဉ် လေ့ကျင့်ခြင်းဖြင့် စာရိုက်မြန်လာမည်။";
 
         protected void Page_Load(object sender, EventArgs e)
         {
             if (!IsPostBack)
             {
-                Random rnd = new Random();
-                int randomNumber = rnd.Next(6);
-                string paragraph = GetParagraph(randomNumber);
-                // Set the literal text
-                myLiteralControl.Text = paragraph;
-
-                string escapedParagraph = paragraph.Replace("'", "\\'").Replace("\"", "\\\"").Replace("\r\n", " ").Replace("\n", " ");
-                string script = string.Format("var paragraphText = '{0}';", escapedParagraph);
-                ClientScript.RegisterStartupScript(this.GetType(), "setText", script, true);
-
+                // HTML-encode: the text goes straight into the page.
+                myLiteralControl.Text = HttpUtility.HtmlEncode(GetParagraph());
             }
         }
-        public string GetParagraph(int id)
+
+        /// <summary>A random paragraph of this language from Firestore (collection "typingParagraphs").</summary>
+        private string GetParagraph()
         {
-            string paragraph = string.Empty;
-            string query = "SELECT paragraphMyan FROM TypoParagraphMyan ";
-
-            using (SqlCommand cmd = new SqlCommand(query, con))
+            try
             {
-                
-                con.Open();
-
-                // Use ExecuteScalar since we're getting a single value
-                object result = cmd.ExecuteScalar();
-
-                if (result != null && result != DBNull.Value)
+                List<FbDoc> list = FirebaseService.Query("typingParagraphs", "lang", Language, null);
+                List<string> texts = new List<string>();
+                foreach (FbDoc d in list)
                 {
-                    paragraph = result.ToString();
+                    string t = d.Str("text").Trim();
+                    if (t.Length > 0) { texts.Add(t); }
                 }
-
-                con.Close();
+                if (texts.Count > 0)
+                {
+                    // Pick among ALL paragraphs. (The old code asked for Id 0..4, but ids start at 1, so one pick returned nothing,
+                    // and the Myanmar page always returned the first row.)
+                    return texts[PageHelpers.NextInt(texts.Count)];
+                }
             }
-
-            return paragraph;
+            catch (FirebaseException)
+            {
+                // Firebase not set up yet / offline: fall back to the built-in sample text below.
+            }
+            return FallbackText;
         }
     }
 }

@@ -578,6 +578,7 @@ body {
 
          </div>
           <a href="#" class="menu-item" onclick="showSection('subject-view'); return false;"> <i class="fas fa-book"></i>Add & View All Subject</a>
+          <a href="LoginForm.aspx?logout=1" class="menu-item"><i class="fas fa-right-from-bracket"></i> Logout</a>
             
           
           
@@ -588,7 +589,7 @@ body {
         <div class="main-content">
             <!-- Header -->
             <div class="header">
-                <h2 runat="server">👋 Welcome To Admin Dashboard,  <%=  Session["AdminName"]%> 🎉</h2>
+                <h2>👋 Welcome To Admin Dashboard,  <%=  Session["AdminName"]%> 🎉</h2>
                 
             </div>
         
@@ -620,9 +621,12 @@ body {
                 </div>
                 
                <div class="card">
-                <h3 class="section-title">Admin Details</h3>
-
-
+                    <h3 class="section-title">Starter Data</h3>
+                    <p>First time with a new Firebase project? This adds the 12 grades, the subject cards, the typing menu and some practice paragraphs.
+                       It is safe to click again. Quiz questions are added with &quot;Upload Excel&quot; or &quot;Add Data&quot;.</p>
+                    <asp:Button ID="btnSeed" runat="server" Text="Load starter data" CssClass="btn btn-primary"
+                        OnClick="btnSeed_Click" OnClientClick="return confirm('Add the starter data to Firebase now?');" />
+                    <div style="margin-top:10px;"><asp:Label ID="lblSeedMsg" runat="server" /></div>
                 </div>
          </div>
 

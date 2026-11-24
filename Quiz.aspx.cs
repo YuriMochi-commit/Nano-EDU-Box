@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Data.SqlClient;
+using System.Linq;
+using System.Web;
 using System.Web.UI;
 using System.Web.UI.WebControls;
 
@@ -8,12 +9,13 @@ namespace EDUBox
 {
     public partial class Quiz : System.Web.UI.Page
     {
-        private readonly string connectionString = @"Data Source=(LocalDB)\v11.0;AttachDbFilename=D:\EDUBox\EDUBox\EDUBox\App_Data\Quiz.mdf;Integrated Security=True";
+        private const int QuestionsPerQuiz = 5;
+        private const string SessionKey = "Quiz.Questions";
 
         private List<Question> questions
         {
-            get { return (List<Question>)Session["Questions"]; }
-            set { Session["Questions"] = value; }
+            get { return Session[SessionKey] as List<Question>; }
+            set { Session[SessionKey] = value; }
         }
 
         private int QIndex
@@ -22,143 +24,145 @@ namespace EDUBox
             set { ViewState["QIndex"] = value; }
         }
 
+        // Kept in ViewState (not Session) so it can no longer clash with the "Score" of the map game.
         private int Score
         {
-            get { return (int)(Session["Score"] ?? 0); }
-            set { Session["Score"] = value; }
+            get { return (int)(ViewState["Score"] ?? 0); }
+            set { ViewState["Score"] = value; }
+        }
+
+        private bool Answered
+        {
+            get { return (bool)(ViewState["Answered"] ?? false); }
+            set { ViewState["Answered"] = value; }
+        }
+
+        private string Text(string key)
+        {
+            return (string)ViewState[key] ?? "";
         }
 
         protected void Page_Load(object sender, EventArgs e)
         {
             if (!IsPostBack)
             {
-        
                 string grade = Request.QueryString["GradeId"];
                 string subject = Request.QueryString["Subject"];
-                ViewState["SubjectName"] = subject;
                 string test = Request.QueryString["ExamPeriod"];
 
-                if (!string.IsNullOrEmpty(grade) && !string.IsNullOrEmpty(subject) && !string.IsNullOrEmpty(test))
+                if (PageHelpers.IsSafeId(grade) && !string.IsNullOrWhiteSpace(subject) && PageHelpers.IsSafeId(test))
                 {
+                    ViewState["GradeId"] = grade;
+                    ViewState["SubjectName"] = subject;
+                    ViewState["TestCode"] = test;
                     LoadQuestions(grade, subject, test);
-                    homeBtn.PostBackUrl = string.Format("~/Subject.aspx?GradeId={0}", grade);
                 }
                 else
-                    litQuestionText.Text = "❌ Missing Grade, Subject, or Test parameters!";
-              
+                {
+                    ShowOnlyMessage("\u274C Missing Grade, Subject, or Test parameters!");
+                }
+            }
+            else if (questions == null)
+            {
+                // The session expired (or the server restarted) - the quiz cannot continue.
+                Response.Redirect("index.aspx");
             }
         }
 
         private void LoadQuestions(string gradeId, string subject, string examPeriod)
         {
-            questions = new List<Question>();
-
-            using (SqlConnection con = new SqlConnection(connectionString))
+            List<Question> loaded = new List<Question>();
+            try
             {
-                string query = @"
-                    SELECT TOP 5 q.QuestionText, q.OptionA, q.OptionB, q.CorrectAnswer, q.Image
-                    FROM Questions q
-                    INNER JOIN MonthlyTest mt ON q.TestId = mt.Id
-                    INNER JOIN Subjects s ON mt.SubjectId = s.Id
-                    INNER JOIN Grade g ON s.GradeId = g.Id
-                    WHERE g.Id = @GradeId AND s.Subject = @Subject AND mt.TestCode = @ExamPeriod  ORDER BY NEWID() 
-                ";
+                Dictionary<string, object> where = new Dictionary<string, object>();
+                where["gradeId"] = gradeId;
+                where["subject"] = subject;
+                where["testCode"] = examPeriod;
 
-                SqlCommand cmd = new SqlCommand(query, con);
-                cmd.Parameters.AddWithValue("@GradeId", gradeId);
-                cmd.Parameters.AddWithValue("@Subject", subject);
-                cmd.Parameters.AddWithValue("@ExamPeriod", examPeriod);
-
-                con.Open();
-                SqlDataReader reader = cmd.ExecuteReader();
-                while (reader.Read())
+                List<FbDoc> docs = FirebaseService.Query("questions", where, null);
+                PageHelpers.Shuffle(docs);                       // random questions every time
+                foreach (FbDoc d in docs.Take(QuestionsPerQuiz))
                 {
-                    questions.Add(new Question
+                    loaded.Add(new Question
                     {
-                        QuestionText = reader["QuestionText"].ToString(),
-                        OptionA = reader["OptionA"].ToString(),
-                        OptionB = reader["OptionB"].ToString(),
-                        CorrectAnswer = reader["CorrectAnswer"].ToString(),
-                        ImageUrl = reader["Image"].ToString()
+                        QuestionText = d.Str("questionText"),
+                        OptionA = d.Str("optionA"),
+                        OptionB = d.Str("optionB"),
+                        CorrectAnswer = d.Str("correctAnswer"),
+                        ImageUrl = d.Str("image")
                     });
                 }
             }
+            catch (FirebaseException ex)
+            {
+                ShowOnlyMessage("\u26A0 Cannot load the questions right now. " + HttpUtility.HtmlEncode(ex.Message));
+                return;
+            }
 
-            if (questions.Count > 0)
+            if (loaded.Count == 0)
             {
-                QIndex = 0;
-                Score = 0;
-                ShowQuestion();
-                RenderSteps();
+                ShowOnlyMessage("\U0001F615 No questions found for this quiz!");
+                return;
             }
-            else
-            {
-                litQuestionText.Text = "😕 No questions found for this quiz!";
-            }
+
+            questions = loaded;
+            QIndex = 0;
+            Score = 0;
+            Answered = false;
+            ShowQuestion();
         }
 
-        // In Quiz.aspx.cs
+        /// <summary>Error / empty states: hide the quiz widgets and offer a way back.</summary>
+        private void ShowOnlyMessage(string html)
+        {
+            litQuestionText.Text = html;
+            btnA.Visible = btnB.Visible = btnC.Visible = false;
+            nextBtn.Visible = false;
+            quizImg.Visible = false;
+            lblQuestionNumber.Visible = false;
+            stepsContainer.Visible = false;
+            timerDisplay.Visible = false;
+            homeBtn.Text = "Back to Home";
+            homeBtn.Visible = true;
+        }
+
         private void RenderSteps()
         {
             if (questions == null || questions.Count == 0) return;
 
-            // Use a System.Text.StringBuilder for efficient HTML construction
             System.Text.StringBuilder sb = new System.Text.StringBuilder();
             int totalQuestions = questions.Count;
 
             for (int i = 0; i < totalQuestions; i++)
             {
-                // Determine if the current step is active (the current question)
-                // or completed (all previous questions)
                 string cssClass = "circle";
-                if (i < QIndex)
-                {
-                    cssClass += " completed"; // Add a new CSS class for completed steps
-                }
-                else if (i == QIndex)
-                {
-                    cssClass += " active";
-                }
+                if (i < QIndex) { cssClass += " completed"; }
+                else if (i == QIndex) { cssClass += " active"; }
 
-                // Use simple string concatenation
-                sb.Append("<div class='");
-                sb.Append(cssClass);
-                sb.Append("'>");
-                sb.Append(i + 1);
-                sb.Append("</div>");
+                sb.Append("<div class='").Append(cssClass).Append("'>").Append(i + 1).Append("</div>");
 
-                // Add a line between circles, unless it's the last circle
-                if (i < totalQuestions - 1)
-                {
-                    sb.Append("<div class='line'></div>");
-                }
+                if (i < totalQuestions - 1) { sb.Append("<div class='line'></div>"); }
             }
 
-            // Assign the generated HTML to the PlaceHolder
             phSteps.Controls.Clear();
             phSteps.Controls.Add(new LiteralControl(sb.ToString()));
         }
+
         private void ShowQuestion()
         {
             btnA.Enabled = btnB.Enabled = btnC.Enabled = true;
             btnA.CssClass = btnB.CssClass = btnC.CssClass = "choice-btn";
             feedback.Text = "";
+            Answered = false;
 
-            var q = questions[QIndex];
+            Question q = questions[QIndex];
 
-            // Randomize options
             List<string> options = new List<string> { q.OptionA, q.OptionB, q.CorrectAnswer };
-            Random rnd = new Random();
-            for (int i = options.Count - 1; i > 0; i--)
-            {
-                int j = rnd.Next(i + 1);
-                string temp = options[i];
-                options[i] = options[j];
-                options[j] = temp;
-            }
+            PageHelpers.Shuffle(options);
 
-            litQuestionText.Text = q.QuestionText;
+            litQuestionText.Text = HttpUtility.HtmlEncode(q.QuestionText);
             quizImg.ImageUrl = q.ImageUrl;
+            quizImg.Visible = !string.IsNullOrEmpty(q.ImageUrl);
 
             btnA.Text = options[0];
             btnB.Text = options[1];
@@ -166,174 +170,164 @@ namespace EDUBox
 
             lblQuestionNumber.Text = "Question: " + (QIndex + 1) + "/" + questions.Count;
 
-            // ✅ Save correct answer for Answer_Click()
-            ViewState["CorrectAnswer"] = q.CorrectAnswer;
-
-            nextBtn.Visible = true;
+            // "Next" only appears after the question was answered (or time ran out),
+            // otherwise a student could skip every question.
+            nextBtn.Visible = false;
             RenderSteps();
+        }
+
+        private static bool SameText(string a, string b)
+        {
+            return string.Equals((a ?? "").Trim(), (b ?? "").Trim(), StringComparison.Ordinal);
+        }
+
+        private void LockChoices(Question q)
+        {
+            Button[] all = new Button[] { btnA, btnB, btnC };
+            foreach (Button b in all)
+            {
+                b.Enabled = false;
+                b.CssClass = "choice-btn";
+            }
+            // highlight the right answer (only one button, even if two choices have identical text)
+            foreach (Button b in all)
+            {
+                if (SameText(b.Text, q.CorrectAnswer)) { b.CssClass += " correct"; break; }
+            }
         }
 
         protected void Answer_Click(object sender, EventArgs e)
         {
-            var q = questions[QIndex];
+            if (questions == null || QIndex >= questions.Count || Answered) return;
 
-            // If timeout triggered, sender might not be an actual button
             Button clicked = sender as Button;
-            if (hiddenTimer.Value == "timeout")
-            {
-                // Time’s up → just show correct/wrong answers, no score change
-                btnA.Enabled = btnB.Enabled = btnC.Enabled = false;
+            if (clicked == null) return;
 
-                // Reset CSS
-                btnA.CssClass = btnB.CssClass = btnC.CssClass = "choice-btn";
+            Question q = questions[QIndex];
+            Answered = true;
+            LockChoices(q);
 
-                // Highlight correct answer
-                if (btnA.Text == q.CorrectAnswer)
-                    btnA.CssClass += " correct";
-                else if (btnB.Text == q.CorrectAnswer)
-                    btnB.CssClass += " correct";
-                else if (btnC.Text == q.CorrectAnswer)
-                    btnC.CssClass += " correct";
-
-                feedback.Text = "⏰ Time’s up! The correct answer was: " + q.CorrectAnswer;
-                feedback.ForeColor = System.Drawing.Color.OrangeRed;
-             
-                hiddenTimer.Value = ""; // reset for next question
-                return; // ✅ Don’t go further (no scoring)
-            }
-
-            // Normal case → user clicked something
-            btnA.Enabled = btnB.Enabled = btnC.Enabled = false;
-            btnA.CssClass = btnB.CssClass = btnC.CssClass = "choice-btn";
-
-            if (btnA.Text == q.CorrectAnswer)
-                btnA.CssClass += " correct";
-            else if (btnB.Text == q.CorrectAnswer)
-                btnB.CssClass += " correct";
-            else if (btnC.Text == q.CorrectAnswer)
-                btnC.CssClass += " correct";
-
-            if (clicked.Text != q.CorrectAnswer)
-                clicked.CssClass += " wrong";
-
-            if (clicked.Text == q.CorrectAnswer)
+            if (SameText(clicked.Text, q.CorrectAnswer))
             {
                 Score++;
-                feedback.Text = "✅ Correct!";
+                clicked.CssClass = "choice-btn correct";
+                feedback.Text = "\u2705 Correct!";
                 feedback.ForeColor = System.Drawing.Color.Green;
             }
             else
             {
-                feedback.Text = "❌ Wrong! Correct answer: " + q.CorrectAnswer;
+                clicked.CssClass += " wrong";
+                feedback.Text = "\u274C Wrong! Correct answer: " + HttpUtility.HtmlEncode(q.CorrectAnswer);
                 feedback.ForeColor = System.Drawing.Color.Red;
             }
             nextBtn.Visible = true;
             RenderSteps();
         }
 
-
-
         protected void Timeout_Click(object sender, EventArgs e)
         {
-            var q = questions[QIndex];
+            if (questions == null || QIndex >= questions.Count || Answered) return;
 
-            // Disable buttons
-            btnA.Enabled = btnB.Enabled = btnC.Enabled = false;
+            Question q = questions[QIndex];
+            Answered = true;
+            LockChoices(q);
 
-            // Reset CSS
-            btnA.CssClass = btnB.CssClass = btnC.CssClass = "choice-btn";
+            // every other choice counts as wrong
+            Button[] all = new Button[] { btnA, btnB, btnC };
+            foreach (Button b in all)
+            {
+                if (!b.CssClass.Contains("correct")) { b.CssClass += " wrong"; }
+            }
 
-            // Highlight correct answer
-            if (btnA.Text == q.CorrectAnswer) btnA.CssClass += " correct";
-            if (btnB.Text == q.CorrectAnswer) btnB.CssClass += " correct";
-            if (btnC.Text == q.CorrectAnswer) btnC.CssClass += " correct";
-
-            // Highlight all wrong answers
-            if (btnA.CssClass != "choice-btn correct") btnA.CssClass += " wrong";
-            if (btnB.CssClass != "choice-btn correct") btnB.CssClass += " wrong";
-            if (btnC.CssClass != "choice-btn correct") btnC.CssClass += " wrong";
-
-            // Feedback
-            feedback.Text = "⏰ Time's up! Correct answer: " + q.CorrectAnswer;
+            feedback.Text = "\u23F0 Time's up! Correct answer: " + HttpUtility.HtmlEncode(q.CorrectAnswer);
             feedback.ForeColor = System.Drawing.Color.OrangeRed;
 
-            // ✅ Next button always visible
             nextBtn.Visible = true;
-            ScriptManager.RegisterStartupScript(this, GetType(), "StopTimer", "clearInterval(countdown);", true);
             RenderSteps();
         }
-        // In Quiz.aspx.cs
+
         private string CalculateUserGrade(double percentage)
         {
-            if (percentage >= 90)
+            if (percentage >= 90) { return "A+ (Excellent!) <br/> လက်ဆောင်ရရှိပါသည်။"; }
+            if (percentage >= 80) { return "A (Great job!) <br/> လက်ဆောင်ရရှိပါသည်။"; }
+            if (percentage >= 70) { return "B (Good effort) "; }
+            if (percentage >= 60) { return "C (Pass)"; }
+            return "F (Needs improvement)";
+        }
+
+        protected void next_Click(object sender, EventArgs e)
+        {
+            // Ignore a Next click that arrives before the question was answered.
+            if (questions == null || !Answered) return;
+
+            QIndex++;
+
+            if (QIndex >= questions.Count)
             {
-                return "A+ (Excellent!) </br> လက်ဆောင်ရရှိပါသည်။";
+                double percentage = (double)Score / questions.Count * 100;
+                string userGrade = CalculateUserGrade(percentage);
+                string subjectName = Text("SubjectName");
+                if (subjectName.Length == 0) subjectName = "Quiz";
+
+                SaveResult(percentage);
+
+                // The subject name comes from the URL, so it MUST be HTML-encoded before it is shown.
+                feedback.Text = "\U0001F3AF " + HttpUtility.HtmlEncode(subjectName) + " Quiz Completed!<br/><br/>" +
+                                "Final Score: " + Score + " / " + questions.Count + " ( " + percentage.ToString("F0") + " % )" + "<br/><br/>" +
+                                "Your Performance Grade: " + userGrade;
+                feedback.ForeColor = System.Drawing.Color.Black;
+
+                homeBtn.Text = subjectName + "ဘာသာရပ်သို့ပြန်သွားမည်။";
+
+                btnA.Visible = btnB.Visible = btnC.Visible = false;
+                nextBtn.Visible = false;
+                quizImg.Visible = false;
+                lblQuestionNumber.Visible = false;
+                stepsContainer.Visible = false;
+                timerDisplay.Visible = false;
+                litQuestionText.Visible = false;
+                homeBtn.Visible = true;
+                return;
             }
-            else if (percentage >= 80)
+
+            ShowQuestion();
+        }
+
+        protected void homeBtn_Click(object sender, EventArgs e)
+        {
+            string grade = Text("GradeId");
+            if (PageHelpers.IsSafeId(grade))
             {
-                return "A (Great job!) </br> လက်ဆောင်ရရှိပါသည်။";
-            }
-            else if (percentage >= 70)
-            {
-                return "B (Good effort) ";
-            }
-            else if (percentage >= 60)
-            {
-                return "C (Pass)";
+                Response.Redirect("Subject.aspx?GradeId=" + Server.UrlEncode(grade));
             }
             else
             {
-                return "F (Needs improvement)";
+                Response.Redirect("index.aspx");
             }
         }
 
-
-       protected void next_Click(object sender, EventArgs e)
+        /// <summary>Store the finished quiz in Firestore (collection "results"). Never breaks the quiz if it fails.</summary>
+        private void SaveResult(double percentage)
+        {
+            if (ViewState["ResultSaved"] != null) return;
+            ViewState["ResultSaved"] = true;
+            try
             {
-                QIndex++; // Advance to the next question index
-
-                // Check if the quiz is complete BEFORE showing the next question
-                if (QIndex >= questions.Count)
-                {
-                    // 1. Calculate Score & Grade
-                    double percentage = (double)Score / questions.Count * 100;
-                    string userGrade = CalculateUserGrade(percentage);
-                    string subjectName = (string)ViewState["SubjectName"] ?? "Quiz";
-
-                    // --- FIX 1 & 2: CONSOLIDATE FEEDBACK TO INCLUDE GRADE/SUBJECT ---
-                    // Use HTML breaks (<br/>) for clearer formatting of the final screen
-                    feedback.Text = "🎯 " + subjectName + "Quiz Completed!<br/><br/>" +
-                                    "Final Score: " + Score + " / " + questions.Count + " ( " + percentage.ToString("F0") + " % )" + "<br/><br/>" +
-                                    "Your Performance Grade: " +userGrade; // Display the calculated grade
-                    // -----------------------------------------------------------------
-
-                    feedback.ForeColor = System.Drawing.Color.Black;
-        
-                    // 2. Set "Back to Subject" Button Text
-                    homeBtn.Text = subjectName + "ဘာသာရပ်သို့ပြန်သွားမည်။"; // Now the button text is clearer
-
-                    // 3. Hide ALL Quiz UI Elements (This addresses the question text and image)
-                    btnA.Visible = btnB.Visible = btnC.Visible = false;
-                    nextBtn.Visible = false;
-                    quizImg.Visible = false;
-                    lblQuestionNumber.Visible = false;
-                    stepsContainer.Visible = false;
-                    timerDisplay.Visible = false;
-        
-                    // --- FIX 3: Explicitly hide the Literal control containing the question text ---
-                    litQuestionText.Visible = false;
-                    // -------------------------------------------------------------------------------
-        
-                    homeBtn.Visible = true;
-        
-                    // Stop processing further and display results
-                    return; 
-                }
-
-                // If the quiz is NOT complete, show the next question
-                ShowQuestion();
-                ScriptManager.RegisterStartupScript(this, GetType(), "RestartTimer", "startTimer();", true);
+                Dictionary<string, object> f = new Dictionary<string, object>();
+                f["gradeId"] = Text("GradeId");
+                f["subject"] = Text("SubjectName");
+                f["testCode"] = Text("TestCode");
+                f["score"] = Score;
+                f["total"] = questions.Count;
+                f["percent"] = (int)Math.Round(percentage);
+                f["createdAt"] = DateTime.UtcNow;
+                FirebaseService.Create("results", null, f, null);
             }
+            catch (Exception)
+            {
+                // result history is optional
+            }
+        }
 
         [Serializable]
         public class Question

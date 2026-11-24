@@ -1,4 +1,4 @@
-﻿<%@ Page Language="C#" AutoEventWireup="true" CodeBehind="StateClick.aspx.cs" Inherits="MyProject.StateClick" %>
+﻿<%@ Page Language="C#" AutoEventWireup="true" CodeBehind="StateClick.aspx.cs" Inherits="EDUBox.StateClick" %>
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml">
 <head runat="server">
@@ -272,7 +272,7 @@
             <asp:UpdatePanel ID="upGame" runat="server" UpdateMode="Conditional">
                 <ContentTemplate>
                     <div class="sideBar">
-                        Time Left: <asp:Label ID="lblTimer" runat="server" Text="20"></asp:Label>
+                        Time Left: <asp:Label ID="lblTimer" runat="server" Text="30"></asp:Label>
                         <h3><asp:Label ID="lblTargetRegion" runat="server"></asp:Label> ကဘယ်နေရာမှာလဲ?</h3>
                         Score: <asp:Label ID="lblScore" runat="server" Text="0"></asp:Label>
                         Last Click: <asp:Label ID="lblClicked" runat="server" Text="None"></asp:Label>

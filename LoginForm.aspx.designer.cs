@@ -22,5 +22,17 @@ namespace EDUBox
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.HtmlControls.HtmlForm form1;
+
+        /// <summary>txtEmail control.</summary>
+        protected global::System.Web.UI.WebControls.TextBox txtEmail;
+
+        /// <summary>txtPassword control.</summary>
+        protected global::System.Web.UI.WebControls.TextBox txtPassword;
+
+        /// <summary>btnLogin control.</summary>
+        protected global::System.Web.UI.WebControls.Button btnLogin;
+
+        /// <summary>lblError control.</summary>
+        protected global::System.Web.UI.WebControls.Label lblError;
     }
 }

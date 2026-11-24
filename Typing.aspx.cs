@@ -1,41 +1,41 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Web;
-using System.Web.UI;
-using System.Web.UI.WebControls;
 using System.Data;
-using System.Data.SqlClient;
+using System.Linq;
+using System.Web.UI;
 
 namespace EDUBox
 {
     public partial class Typing : System.Web.UI.Page
     {
-        String con = @"Data Source=(LocalDB)\v11.0;AttachDbFilename=D:\EDUBox\EDUBox\EDUBox\App_Data\Quiz.mdf;Integrated Security=True";
+        private static readonly string[] Cols = new string[] { "Type", "image", "Typename" };
+        private static readonly string[] Fields = new string[] { "type", "image", "typename" };
 
         protected void Page_Load(object sender, EventArgs e)
         {
             if (!IsPostBack)
             {
-                BindGrades();
+                BindTypes();
             }
-
         }
-        private void BindGrades()
+
+        private void BindTypes()
         {
-            using (SqlConnection connection = new SqlConnection(con))
+            DataTable dt;
+            try
             {
-                string query = "SELECT Id, Type, image, Typename FROM Typing";
-                SqlDataAdapter da = new SqlDataAdapter(query, connection);
-                DataTable dt = new DataTable();
-                da.Fill(dt);
-
-                rptGrades.DataSource = dt;
-                rptGrades.DataBind();
+                List<FbDoc> items = FirebaseService.GetAll("typing")
+                    .OrderBy(t => t.Int("order"))
+                    .ToList();
+                dt = PageHelpers.ToTable(items, Cols, Fields);
             }
+            catch (FirebaseException ex)
+            {
+                dt = PageHelpers.ToTable(new List<FbDoc>(), Cols, Fields);
+                PageHelpers.ShowBanner(this, ex.Message);
+            }
+            rptGrades.DataSource = dt;
+            rptGrades.DataBind();
         }
-
-
-
     }
 }

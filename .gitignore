@@ -1,0 +1,14 @@
+# Visual Studio
+.vs/
+*.suo
+*.user
+bin/
+obj/
+packages/
+*.log
+# uploads made by users
+Uploads/*
+!Uploads/.gitkeep
+# local Firebase tooling
+.firebase/
+node_modules/

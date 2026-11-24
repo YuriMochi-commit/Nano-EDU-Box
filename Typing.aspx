@@ -385,7 +385,7 @@
                     <ItemTemplate>
                         <a href='<%# Eval("Typename").ToString().Trim()  %>.aspx?<%# Eval("Id") %>' style="text-decoration:none; color:inherit;">
                         <div class="card">
-                            <img src='<%# Eval("image") %>' alt="Image" class="card-img" />
+                            <img src='<%# ResolveUrl(Convert.ToString(Eval("image"))) %>' onerror=\"this.style.visibility='hidden'\" alt="Image" class="card-img" />
                             <div class="card-content">
                                 <h3 class="card-title"><%# Eval("Type") %></h3>
                             </div>

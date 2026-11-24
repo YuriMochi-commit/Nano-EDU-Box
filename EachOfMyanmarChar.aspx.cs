@@ -5,7 +5,7 @@ using System.Web;
 using System.Web.UI;
 using System.Web.UI.WebControls;
 
-namespace MyProject
+namespace EDUBox
 {
     public partial class EachOfMyanmarChar : System.Web.UI.Page
     {

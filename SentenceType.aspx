@@ -1,4 +1,4 @@
-﻿<%@ Page Language="C#" AutoEventWireup="true" CodeBehind="SentenceType.aspx.cs" Inherits="MyProject.SentenceType" %>
+﻿<%@ Page Language="C#" AutoEventWireup="true" CodeBehind="SentenceType.aspx.cs" Inherits="EDUBox.SentenceType" %>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -324,7 +324,7 @@
     <center >
    <div class="statsContainer"> 
        <div style="border: solid 2px green; padding:2px; width:95px; border-radius:10%; background-color:rgba(49, 87, 44, 0.8);;">
-           <button id="startBtn" style="padding:2px ; outline:none; border:none; background-color: #ffff;border-radius:30px; width:100%;">Start</button>
+           <button type="button" id="startBtn" style="padding:2px ; outline:none; border:none; background-color: #ffff;border-radius:30px; width:100%;">Start</button>
             <div id="countdown" style="font-size: 2em; font-weight: bold; color: cyan; align-items:center;"></div>
 
        </div>
@@ -354,236 +354,140 @@
     <asp:Literal ID="myLiteralControl" runat="server"></asp:Literal>
 </div>
 
-<input type="text" id="inputArea" autocomplete="off" autofocus placeholder="Start typing here..."/>
+<input type="text" id="inputArea" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Press Start, then type here..."/>
 </center>
 
+   <script src="Scripts/typing-core.js"></script>
    <script>
+   (function () {
+       'use strict';
+
        var textDisplay = document.getElementById('<%= textDisplay.ClientID %>');
-       var text = textDisplay.textContent || textDisplay.innerText;
-       var words = text.split(/\s+/).filter(function (word) {
-           return word.length > 0;
-       });
+       var inputArea = document.getElementById('inputArea');
+       var startBtn = document.getElementById('startBtn');
+       var countdownEl = document.getElementById('countdown');
 
-       // Track penalty per word (so we don’t deduct multiple times on same word)
-       var wrongPenalized = new Array(words.length).fill(false);
+       // The server writes the paragraph into the div; split it into words.
+       var words = (textDisplay.textContent || '').split(/\s+/).filter(function (w) { return w.length > 0; });
+       var session = new TypingCore.WordSession(words);
 
-       var currentWordIndex = 0;
-       var score = 0;
-       var startTime;
-       var timerInterval;
-       var totalTime = 0;
-       var correctChars = 0;
-       var totalCharsTyped = 0;
+       var startedAt = 0;      // timestamp when typing really began (after the countdown)
+       var tickId = null;
+       var running = false;
 
-       // Initialize stats display
-       function initializeStats() {
-           document.getElementById('totalWords').textContent = words.length;
-           document.getElementById('currentWord').textContent = '0';
-           document.getElementById('timeDisplay').textContent = '0s';
-           document.getElementById('wpmDisplay').textContent = '0';
-           document.getElementById('scoreValue').textContent = '0';
-           document.getElementById('accuracyDisplay').textContent = '100%';
-       }
+       function $(id) { return document.getElementById(id); }
 
-       // Timer function
-       function startTimer() {
-           timerInterval = setInterval(function () {
-               totalTime++;
-               updateTimeDisplay();
-               updateWPMDisplay();
-           }, 1000);
-       }
-
-       function updateTimeDisplay() {
-           var minutes = Math.floor(totalTime / 60);
-           var seconds = totalTime % 60;
-           var timeString = '';
-
-           if (minutes > 0) {
-               timeString = minutes + 'm ' + seconds + 's';
-           } else {
-               timeString = seconds + 's';
-           }
-
-           document.getElementById('timeDisplay').textContent = timeString;
-       }
-
-       function updateWPMDisplay() {
-           if (totalTime > 0) {
-               var minutes = totalTime / 60;
-               if (minutes <= 0) return;
-               var netWPM = (correctChars / 5) / minutes;
-               var wpm = Math.round(netWPM * 100) / 100;
-               document.getElementById('wpmDisplay').textContent = wpm;
-           }
-       }
-
-       function updateWordCount() {
-           document.getElementById('currentWord').textContent = currentWordIndex;
-       }
-
-       function updateAccuracy() {
-           if (totalCharsTyped > 0) {
-               var accuracy = Math.round((correctChars / totalCharsTyped) * 100);
-               if (accuracy > 100) accuracy = 100; // fix max 100%
-               document.getElementById('accuracyDisplay').textContent = accuracy + '%';
-           }
-       }
-
-       // Render text with spans
        function renderText() {
            textDisplay.innerHTML = '';
            for (var i = 0; i < words.length; i++) {
                var span = document.createElement('span');
+               span.className = 'word' + (i === 0 ? ' current' : '');
                span.textContent = words[i] + (i !== words.length - 1 ? ' ' : '');
-               span.className = 'word';
-               if (i === currentWordIndex) {
-                   span.className += ' current';
-               }
                textDisplay.appendChild(span);
            }
        }
 
-       // Update word highlights + scoring
-       function updateHighlight(isCorrect) {
-           var wordSpans = textDisplay.querySelectorAll('.word');
+       function elapsedMs() { return startedAt ? (Date.now() - startedAt) : 0; }
 
-           if (isCorrect) {
-               wordSpans[currentWordIndex].classList.remove('current', 'wrong');
-               wordSpans[currentWordIndex].classList.add('correct');
-
-               score += words[currentWordIndex].length;
-               correctChars += words[currentWordIndex].length;
-
-               wrongPenalized[currentWordIndex] = false;
-               currentWordIndex++;
-           } else {
-               wordSpans[currentWordIndex].classList.add('wrong');
-
-               if (!wrongPenalized[currentWordIndex]) {
-                   var penalty = Math.ceil(words[currentWordIndex].length / 2);
-                   score -= penalty;
-                   if (score < 0) score = 0;
-                   wrongPenalized[currentWordIndex] = true;
-               }
-           }
-
-           document.getElementById('scoreValue').textContent = score;
-           updateWordCount();
-           updateWPMDisplay();
-           updateAccuracy();
-
-           if (currentWordIndex < wordSpans.length) {
-               for (var i = 0; i < wordSpans.length; i++) {
-                   wordSpans[i].classList.remove('current');
-               }
-               wordSpans[currentWordIndex].classList.add('current');
-           } else {
-               clearInterval(timerInterval);
-               var duration = getDuration();
-               var wpm = calculateWPM();
-               var accuracy = Math.round((correctChars / totalCharsTyped) * 100);
-               if (accuracy > 100) accuracy = 100;
-               var message = "Congratulations!\n\nFinal Score: " + score + " points\nTime: " + duration + "\nWPM: " + wpm + "\nAccuracy: " + accuracy + "%";
-               document.getElementById('inputArea').disabled = true;
-               showCustomAlert(message);
-           }
+       function durationText(ms) {
+           var total = Math.floor(ms / 1000), m = Math.floor(total / 60), s = total % 60;
+           return m > 0 ? m + 'm ' + s + 's' : s + 's';
        }
 
-       // Countdown logic
-       document.getElementById('startBtn').addEventListener('click', function () {
-           var countdownDisplay = document.getElementById('countdown');
-           var countdown = 3; // seconds
+       function updateStats() {
+           var ms = elapsedMs();
+           $('totalWords').textContent = words.length;
+           $('currentWord').textContent = session.index;
+           $('timeDisplay').textContent = durationText(ms);
+           $('wpmDisplay').textContent = TypingCore.calcWpm(session.correctChars, ms);
+           $('scoreValue').textContent = session.score;
+           $('accuracyDisplay').textContent = session.accuracy() + '%';
+       }
 
-           countdownDisplay.textContent = countdown;
+       function finish() {
+           running = false;
+           clearInterval(tickId);
+           updateStats();
+           inputArea.disabled = true;
 
-           var countdownInterval = setInterval(function () {
-               countdown--;
-               if (countdown > 0) {
-                   countdownDisplay.textContent = countdown;
-               } else {
-                   clearInterval(countdownInterval);
-                   countdownDisplay.textContent = "Go!";
+           var box = document.createElement('div');
+           box.style.cssText = 'margin:15px auto;padding:15px;max-width:420px;border:2px solid #31572c;border-radius:10px;background:#fff;font-size:18px;';
+           box.innerHTML = '<b>Congratulations!</b><br/>Score: ' + session.score +
+               ' points<br/>Time: ' + durationText(elapsedMs()) +
+               '<br/>WPM: ' + TypingCore.calcWpm(session.correctChars, elapsedMs()) +
+               '<br/>Accuracy: ' + session.accuracy() + '%<br/><br/>';
+           var again = document.createElement('button');
+           again.type = 'button';
+           again.textContent = 'Try another text';
+           again.onclick = function () { window.location.reload(); };
+           box.appendChild(again);
+           inputArea.parentNode.insertBefore(box, inputArea.nextSibling);
+       }
 
-                   document.getElementById('inputArea').disabled = false;
-                   document.getElementById('inputArea').focus();
+       function beginTyping() {
+           running = true;
+           startedAt = Date.now();
+           inputArea.disabled = false;
+           inputArea.value = '';
+           inputArea.focus();
+           // The clock is derived from Date.now(), so a slow tab can't make the timer drift.
+           tickId = setInterval(updateStats, 250);
+       }
 
-                   // Start timer ONLY once here
-                   startTime = new Date();
-                   startTimer();
-
-                   setTimeout(function () {
-                       countdownDisplay.textContent = "";
-                   }, 1000);
-               }
+       startBtn.addEventListener('click', function (ev) {
+           if (ev && ev.preventDefault) { ev.preventDefault(); }
+           if (running || startedAt) { return; }            // only one run per page load
+           startBtn.disabled = true;
+           var n = 3;
+           countdownEl.textContent = n;
+           var id = setInterval(function () {
+               n--;
+               if (n > 0) { countdownEl.textContent = n; return; }
+               clearInterval(id);
+               countdownEl.textContent = 'Go!';
+               beginTyping();
+               setTimeout(function () { countdownEl.textContent = ''; }, 1000);
            }, 1000);
        });
 
-       function getDuration() {
-           var minutes = Math.floor(totalTime / 60);
-           var seconds = totalTime % 60;
-
-           if (minutes > 0) {
-               return minutes + " minute" + (minutes > 1 ? "s" : "") + " and " + seconds + " second" + (seconds !== 1 ? "s" : "");
-           } else {
-               return seconds + " second" + (seconds !== 1 ? "s" : "");
-           }
-       }
-
-       function calculateWPM() {
-           if (totalTime > 0) {
-               var minutes = totalTime / 60;
-               if (minutes <= 0) return 0;
-               var netWPM = (correctChars / 5) / minutes;
-               return Math.round(netWPM * 100) / 100;
-           }
-           return 0;
-       }
-
-       function showCustomAlert(message) {
-           alert(message);
-       }
-
-       var inputArea = document.getElementById('inputArea');
        inputArea.addEventListener('input', function () {
-           var currentInput = this.value;
-           var targetWord = words[currentWordIndex];
-           var wordSpans = textDisplay.querySelectorAll('.word');
+           if (!running) { this.value = ''; return; }
+           var spans = textDisplay.querySelectorAll('.word');
+           var idx = session.index;
+           var res = session.input(this.value);
 
-           wordSpans[currentWordIndex].classList.remove('wrong');
-
-           totalCharsTyped++;
-           updateAccuracy();
-
-           if (targetWord.startsWith(currentInput)) {
-               wordSpans[currentWordIndex].classList.remove('wrong');
-           } else {
-               wordSpans[currentWordIndex].classList.add('wrong');
+           if (res.event === 'typing') {
+               if (res.prefixOk) { spans[idx].classList.remove('wrong'); } else { spans[idx].classList.add('wrong'); }
+           } else if (res.event === 'wrong') {
+               spans[idx].classList.add('wrong');
+           } else if (res.event === 'correct' || res.event === 'done') {
+               spans[idx].classList.remove('current', 'wrong');
+               spans[idx].classList.add('correct');
+               if (res.event === 'correct') { spans[session.index].classList.add('current'); }
            }
-
-           if (this.value.endsWith(' ') || this.value.endsWith('\n')) {
-               var trimmedInput = this.value.trim();
-
-               if (trimmedInput === targetWord) {
-                   updateHighlight(true);
-               } else {
-                   updateHighlight(false);
-               }
-               this.value = '';
-           }
+           if (res.clear) { this.value = ''; }
+           updateStats();
+           if (res.event === 'done') { finish(); }
        });
 
-       window.onload = function () {
-           initializeStats();
-           renderText();
+       // Enter works like Space (submits the word)
+       inputArea.addEventListener('keydown', function (e) {
+           if (e.key === 'Enter') { e.preventDefault(); if (this.value.length) { this.value += ' '; this.dispatchEvent(new Event('input')); } }
+       });
+       // No pasting the answer
+       inputArea.addEventListener('paste', function (e) { e.preventDefault(); });
 
-           // Disable input until countdown
-           document.getElementById('inputArea').disabled = true;
+       window.onload = function () {
+           renderText();
+           updateStats();
+           inputArea.disabled = true;      // enabled after the countdown
        };
-       function goBack() {
-           window.history.back();
-       }
-</script>
+   })();
+
+   function goBack() {
+       window.history.back();
+   }
+   </script>
 
 
 </body>

@@ -1,718 +1,744 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Data;
-using System.Data.SqlClient;
+using System.IO;
+using System.Linq;
+using System.Web;
 using System.Web.UI;
 using System.Web.UI.WebControls;
-using System.Data.OleDb;
 using ClosedXML.Excel;
-using System.Linq;
-
 
 namespace EDUBox
 {
     public partial class AdminDashBoard : System.Web.UI.Page
     {
-        private readonly string connectionString = @"Data Source=(LocalDB)\v11.0;AttachDbFilename=D:\EDUBox\EDUBox\EDUBox\App_Data\Quiz.mdf;Integrated Security=True";
+        private static readonly string[] AllowedImageTypes = new string[] { ".png", ".jpg", ".jpeg", ".gif", ".webp" };
+        private static readonly string[] ValidTestCodes = new string[] { "M1", "M2", "M3", "FN" };
 
-        
-           protected void Page_Load(object sender, EventArgs e)
-            {
-                if (!IsPostBack)
-                {
-                    LoadDashboardCounts();
-                    LoadGrades();
-                    LoadGrade1();
-                    BindGrades();
-                    BindGradesForSubjects();
-                    hfActiveSection.Value = "dashboard";
-                    ScriptManager.RegisterStartupScript(this, this.GetType(), "ShowDefault", "showSection('dashboard');", true);
-                }
-                else
-                {
-                    string activeSection = hfActiveSection.Value;
-                    if (!string.IsNullOrEmpty(activeSection))
-                    {
-                        ScriptManager.RegisterStartupScript(this, this.GetType(), "showSection", "showSection('" + activeSection + "');", true);
-                    }
-                }
-            }
-
-
-
-           protected void btnUpload_Click(object sender, EventArgs e)
-           {
-               lblMsg.ForeColor = System.Drawing.Color.Red;
-               if (!fuExcel.HasFile)
-               {
-                   
-                   lblMsg.Text = "Please upload an Excel file.";
-                   return;
-               }
-
-               string uploadsFolder = Server.MapPath("~/ExcelUploads/");
-               if (!System.IO.Directory.Exists(uploadsFolder))
-                   System.IO.Directory.CreateDirectory(uploadsFolder);
-
-               string filePath = System.IO.Path.Combine(uploadsFolder, System.IO.Path.GetFileName(fuExcel.FileName));
-
-               try
-               {
-                   fuExcel.SaveAs(filePath);
-
-                   using (var workbook = new XLWorkbook(filePath))
-                   {
-                       var worksheet = workbook.Worksheets.First();
-                       var lastRow = worksheet.LastRowUsed();
-                       if (lastRow == null)
-                       {
-                           lblMsg.Text = "Excel file has no data.";
-                           return;
-                       }
-
-                       int rowCount = lastRow.RowNumber();
-                       int insertedCount = 0;
-                       int skippedCount = 0;
-
-                       for (int row = 2; row <= rowCount; row++) // Skip header
-                       {
-                           // Read raw values (may be null)
-                           string gradeTemp = worksheet.Cell(row, 1).GetValue<string>();
-                           string subjectTemp = worksheet.Cell(row, 2).GetValue<string>();
-                           string monthTemp = worksheet.Cell(row, 3).GetValue<string>();
-                           string questionTemp = worksheet.Cell(row, 4).GetValue<string>();
-                           string optionATemp = worksheet.Cell(row, 5).GetValue<string>();
-                           string optionBTemp = worksheet.Cell(row, 6).GetValue<string>();
-                           string answerTemp = worksheet.Cell(row, 7).GetValue<string>();
-
-                           // Null-safe trim for old C#
-                           string grade = gradeTemp != null ? gradeTemp.Trim() : "";
-                           string subject = subjectTemp != null ? subjectTemp.Trim() : "";
-                           string month = monthTemp != null ? monthTemp.Trim() : "";
-                           string question = questionTemp != null ? questionTemp.Trim() : "";
-                           string optionA = optionATemp != null ? optionATemp.Trim() : "";
-                           string optionB = optionBTemp != null ? optionBTemp.Trim() : "";
-                           string answer = answerTemp != null ? answerTemp.Trim() : "";
-
-                           // Skip row if minimal data missing
-                           if (string.IsNullOrEmpty(grade) || string.IsNullOrEmpty(subject) || string.IsNullOrEmpty(question))
-                           {
-                               skippedCount++;
-                               continue;
-                           }
-
-                           // Create or get IDs
-                           int gradeId = GetOrInsertGrade(grade);
-                           int subjectId = GetOrInsertSubject(gradeId, subject);
-
-                           if (gradeId == 0 || subjectId == 0)
-                           {
-                               skippedCount++;
-                               continue;
-                           }
-
-                           int testId = GetOrInsertMonthlyTest(subjectId, month);
-
-                           // Insert question
-                           InsertQuestion(testId, question, optionA, optionB, answer, null);
-                           insertedCount++;
-                       }
-
-                       lblMsg.ForeColor = System.Drawing.Color.Green;
-                       lblMsg.Text = "Excel import finished. Inserted: " + insertedCount + ", Skipped: " + skippedCount + ".";
-                   }
-               }
-               catch (Exception ex)
-               {
-                   lblMsg.ForeColor = System.Drawing.Color.Red;
-                   lblMsg.Text = "Excel import failed: " + ex.Message;
-               }
-           }
-
-
-           private int GetOrInsertGrade(string gradeName)
-           {
-               if (string.IsNullOrEmpty(gradeName))
-                   return 0;
-
-               using (SqlConnection con = new SqlConnection(connectionString))
-               {
-                   con.Open();
-                   SqlCommand checkCmd = new SqlCommand("SELECT Id FROM Grade WHERE Grade=@g", con);
-                   checkCmd.Parameters.AddWithValue("@g", gradeName);
-                   object result = checkCmd.ExecuteScalar();
-                   if (result != null)
-                       return Convert.ToInt32(result);
-
-                   SqlCommand insertCmd = new SqlCommand("INSERT INTO Grade (Grade) OUTPUT INSERTED.Id VALUES (@g)", con);
-                   insertCmd.Parameters.AddWithValue("@g", gradeName);
-                   return (int)insertCmd.ExecuteScalar();
-               }
-           }
-
-
-           private void LoadGrade1()
-           {
-               using (SqlConnection con = new SqlConnection(connectionString))
-               {
-                   con.Open();
-                   SqlCommand cmd = new SqlCommand("SELECT Id, Grade FROM Grade", con);
-                   SqlDataReader reader = cmd.ExecuteReader();
-                   ddlGenGrade.DataSource = reader;
-                   ddlGenGrade.DataTextField = "Grade";
-                   ddlGenGrade.DataValueField = "Id";
-                   ddlGenGrade.DataBind();
-
-
-               }
-
-               ddlGenGrade.Items.Insert(0, new ListItem("--Select Grade--", "0"));
-           }
-        private void LoadDashboardCounts()
+        /// <summary>The signed-in admin's Firebase token (refreshed automatically); null = not signed in.</summary>
+        private string Token
         {
-
-            using (SqlConnection con = new SqlConnection(connectionString))
-            {
-                con.Open();
-                string query = "SELECT COUNT(*) FROM Questions";
-                SqlCommand cmd = new SqlCommand(query, con);
-                lblQuestionsCount.Text = cmd.ExecuteScalar().ToString();
-
-                // Load total grades count
-                query = "SELECT COUNT(*) FROM Grade";
-                cmd = new SqlCommand(query, con);
-                lblGradeCount.Text = cmd.ExecuteScalar().ToString();
-
-                // Load total subjects count
-                query = "SELECT COUNT(*) FROM Subjects";
-                cmd = new SqlCommand(query, con);
-                lblSubjectCount.Text = cmd.ExecuteScalar().ToString();
-
-                // Load total tests count
-                query = "SELECT COUNT(*) FROM MonthlyTest";
-                cmd = new SqlCommand(query, con);
-                lblMonthlyTestCount.Text = cmd.ExecuteScalar().ToString();
-
-
-            }
-
+            get { return FirebaseService.AdminToken(Session); }
         }
 
+        protected void Page_Load(object sender, EventArgs e)
+        {
+            // Everything on this page needs a signed-in admin. (The old page had no protection at all.)
+            if (Token == null)
+            {
+                Response.Redirect("LoginForm.aspx");
+                return;
+            }
 
+            if (!IsPostBack)
+            {
+                Run(delegate
+                {
+                    LoadDashboardCounts();
+                    LoadGenGradeList();
+                    LoadViewGradeList();
+                    BindGrades();
+                    BindGradesForSubjects();
+                });
+                hfActiveSection.Value = "dashboard";
+                ScriptManager.RegisterStartupScript(this, this.GetType(), "ShowDefault", "showSection('dashboard');", true);
+            }
+            else
+            {
+                string activeSection = hfActiveSection.Value;
+                if (!string.IsNullOrEmpty(activeSection) && activeSection.All(c => char.IsLetterOrDigit(c) || c == '-'))
+                {
+                    ScriptManager.RegisterStartupScript(this, this.GetType(), "showSection", "showSection('" + activeSection + "');", true);
+                }
+            }
+        }
 
-        protected void btnAddGen_Click(object sender, EventArgs e)
+        /// <summary>Run Firebase work; show a readable message instead of a yellow error page.</summary>
+        private void Run(Action action)
         {
             try
             {
-                int gradeId = int.Parse(ddlGenGrade.SelectedValue);
-                int subjectId = int.Parse(ddlGenSubject.SelectedValue);  // Already loaded
-                string monthlyTestCode = ddlGenMonth.SelectedValue;
+                action();
+            }
+            catch (FirebaseException ex)
+            {
+                PageHelpers.Alert(this, ex.Message);
+            }
+        }
+
+        // =====================================================================
+        // helpers
+        // =====================================================================
+
+        private List<FbDoc> AllGrades()
+        {
+            return FirebaseService.GetAll("grades", Token)
+                .OrderBy(g => g.Int("order"))
+                .ThenBy(g => g.Str("name"), StringComparer.CurrentCulture)
+                .ToList();
+        }
+
+        private List<FbDoc> SubjectsOfGrade(string gradeId)
+        {
+            return FirebaseService.Query("subjects", "gradeId", gradeId, Token)
+                .OrderBy(s => s.Int("order"))
+                .ThenBy(s => s.Str("name"), StringComparer.CurrentCulture)
+                .ToList();
+        }
+
+        private static void FillList(DropDownList ddl, IEnumerable<FbDoc> docs, string textField, string placeholder)
+        {
+            ddl.Items.Clear();
+            ddl.Items.Add(new ListItem(placeholder, "0"));
+            foreach (FbDoc d in docs)
+            {
+                ddl.Items.Add(new ListItem(d.Str(textField).Trim(), d.Id));
+            }
+        }
+
+        private static bool HasChoice(string value)
+        {
+            return !string.IsNullOrEmpty(value) && value != "0";
+        }
+
+        /// <summary>Delete every question of a subject.</summary>
+        private void DeleteQuestionsOfSubject(string subjectId)
+        {
+            List<string> ids = FirebaseService.Query("questions", "subjectId", subjectId, Token).Select(q => q.Id).ToList();
+            if (ids.Count > 0) { FirebaseService.DeleteMany("questions", ids, Token); }
+        }
+
+        private void DeleteSubjectCascade(string subjectId)
+        {
+            DeleteQuestionsOfSubject(subjectId);
+            FirebaseService.Delete("subjects", subjectId, Token);
+        }
+
+        private int CountOf(string collection)
+        {
+            try { return FirebaseService.Count(collection, Token); }
+            catch (FirebaseException) { return FirebaseService.GetAll(collection, Token).Count; }
+        }
+
+        private void LoadDashboardCounts()
+        {
+            List<FbDoc> questions = FirebaseService.GetAll("questions", Token);
+            lblQuestionsCount.Text = questions.Count.ToString();
+            lblGradeCount.Text = CountOf("grades").ToString();
+            lblSubjectCount.Text = CountOf("subjects").ToString();
+
+            // "monthly tests" = number of different (subject, test) pairs that have questions
+            lblMonthlyTestCount.Text = questions
+                .Select(q => q.Str("subjectId") + "|" + q.Str("testCode"))
+                .Distinct()
+                .Count()
+                .ToString();
+        }
+
+        private void RefreshGradeDependentLists()
+        {
+            LoadGenGradeList();
+            LoadViewGradeList();
+            BindGradesForSubjects();
+            LoadDashboardCounts();
+        }
+
+        // =====================================================================
+        // starter data
+        // =====================================================================
+
+        protected void btnSeed_Click(object sender, EventArgs e)
+        {
+            hfActiveSection.Value = "dashboard";
+            Run(delegate
+            {
+                lblSeedMsg.ForeColor = System.Drawing.Color.Green;
+                lblSeedMsg.Text = HttpUtility.HtmlEncode(SeedData.Run(Token));
+                BindGrades();
+                RefreshGradeDependentLists();
+            });
+        }
+
+        // =====================================================================
+        // Add one question
+        // =====================================================================
+
+        private void LoadGenGradeList()
+        {
+            FillList(ddlGenGrade, AllGrades(), "name", "--Select Grade--");
+            ddlGenSubject.Items.Clear();
+            ddlGenSubject.Items.Add(new ListItem("--Select Subject--", "0"));
+        }
+
+        protected void ddlGenGrade_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            hfActiveSection.Value = "quiz-add";
+            Run(delegate
+            {
+                if (HasChoice(ddlGenGrade.SelectedValue))
+                {
+                    FillList(ddlGenSubject, SubjectsOfGrade(ddlGenGrade.SelectedValue), "name", "--Select Subject--");
+                }
+                else
+                {
+                    ddlGenSubject.Items.Clear();
+                    ddlGenSubject.Items.Add(new ListItem("--Select Subject--", "0"));
+                }
+            });
+        }
+
+        /// <summary>Save an uploaded picture into /Uploads and return its app-relative url, or "" if none/invalid.</summary>
+        private string SaveUploadedImage(FileUpload upload)
+        {
+            if (!upload.HasFile) { return ""; }
+
+            string ext = Path.GetExtension(upload.FileName).ToLowerInvariant();
+            if (Array.IndexOf(AllowedImageTypes, ext) < 0)
+            {
+                throw new FirebaseException("Only picture files (png, jpg, gif, webp) can be uploaded.");
+            }
+
+            string folder = Server.MapPath("~/Uploads/");
+            if (!Directory.Exists(folder)) { Directory.CreateDirectory(folder); }
+
+            // random name: no overwriting, no odd characters, no path tricks
+            string fileName = Guid.NewGuid().ToString("N") + ext;
+            upload.SaveAs(Path.Combine(folder, fileName));
+            return "~/Uploads/" + fileName;
+        }
+
+        protected void btnAddGen_Click(object sender, EventArgs e)
+        {
+            hfActiveSection.Value = "quiz-add";
+            Run(delegate
+            {
+                string gradeId = ddlGenGrade.SelectedValue;
+                string subjectId = ddlGenSubject.SelectedValue;
                 string questionText = txtQuestion.Text.Trim();
                 string optionA = txtChoice1.Text.Trim();
                 string optionB = txtChoice2.Text.Trim();
                 string correctAnswer = txtAnswer.Text.Trim();
-                string imageFileName = null;
 
-                if (fuGenImage.HasFile)
+                // The old code said "Quiz added successfully!" even when nothing was saved.
+                if (!HasChoice(gradeId) || !HasChoice(subjectId))
                 {
-                    string folderPath = Server.MapPath("~/Uploads/");
-                    if (!System.IO.Directory.Exists(folderPath))
-                        System.IO.Directory.CreateDirectory(folderPath);
-
-                    imageFileName = fuGenImage.FileName;
-                    fuGenImage.SaveAs(System.IO.Path.Combine(folderPath, imageFileName));
+                    PageHelpers.Alert(this, "Please choose a grade and a subject first.");
+                    return;
+                }
+                if (questionText.Length == 0 || optionA.Length == 0 || optionB.Length == 0 || correctAnswer.Length == 0)
+                {
+                    PageHelpers.Alert(this, "Please fill in the question, both choices and the answer.");
+                    return;
                 }
 
-                // Ensure monthly test exists or create
-                int testId = GetOrInsertMonthlyTest(subjectId, monthlyTestCode);
+                Dictionary<string, object> f = new Dictionary<string, object>();
+                f["gradeId"] = gradeId;
+                f["subjectId"] = subjectId;
+                f["subject"] = ddlGenSubject.SelectedItem.Text;
+                f["testCode"] = ddlGenMonth.SelectedValue;
+                f["questionText"] = questionText;
+                f["optionA"] = optionA;
+                f["optionB"] = optionB;
+                f["correctAnswer"] = correctAnswer;
+                f["image"] = SaveUploadedImage(fuGenImage);
+                FirebaseService.Create("questions", null, f, Token);
 
-                // Insert the question (this was missing previously)
-                InsertQuestion(testId, questionText, optionA, optionB, correctAnswer, imageFileName);
-
-                // Clear form
+                // keep grade/subject/month selected so several questions can be added quickly
                 txtQuestion.Text = "";
                 txtChoice1.Text = "";
                 txtChoice2.Text = "";
                 txtAnswer.Text = "";
-                ddlGenGrade.SelectedIndex = 0;
-                ddlGenSubject.SelectedIndex = 0;
-                ddlGenMonth.SelectedIndex = 0;
+                LoadDashboardCounts();
+                PageHelpers.Alert(this, "Quiz added successfully!");
+            });
+        }
 
-                hfActiveSection.Value = "quiz-add"; // Quiz Add section
-                ScriptManager.RegisterStartupScript(this, this.GetType(), "showSection", "showSection('" + hfActiveSection.Value + "');", true);
-                Response.Write("<script>alert('Quiz added successfully!');</script>");
+        // =====================================================================
+        // Excel import  (columns: Grade | Subject | Test (M1/M2/M3/FN) | Question | Option 1 | Option 2 | Correct answer)
+        // =====================================================================
+
+        private static string NormalizeTestCode(string raw)
+        {
+            string t = (raw ?? "").Trim();
+            if (t.Length == 0) { return "M1"; }
+            string up = t.ToUpperInvariant();
+            if (Array.IndexOf(ValidTestCodes, up) >= 0) { return up; }
+            if (t.StartsWith("ပထမ")) { return "M1"; }
+            if (t.StartsWith("ဒုတိယ")) { return "M2"; }
+            if (t.StartsWith("တတိယ")) { return "M3"; }
+            if (t.StartsWith("နောက်ဆုံး")) { return "FN"; }
+            return null;
+        }
+
+        private static string Cell(IXLWorksheet ws, int row, int col)
+        {
+            string v = ws.Cell(row, col).GetValue<string>();
+            return v == null ? "" : v.Trim();
+        }
+
+        private static int NumberIn(string text)
+        {
+            string digits = new string(text.Where(char.IsDigit).ToArray());
+            int n;
+            return int.TryParse(digits, out n) ? n : 0;
+        }
+
+        protected void btnUpload_Click(object sender, EventArgs e)
+        {
+            hfActiveSection.Value = "excel-upload-section";
+            lblMsg.ForeColor = System.Drawing.Color.Red;
+
+            if (!fuExcel.HasFile)
+            {
+                lblMsg.Text = "Please upload an Excel file.";
+                return;
+            }
+            if (!fuExcel.FileName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase))
+            {
+                lblMsg.Text = "Please upload an .xlsx file (Excel 2007 or newer).";
+                return;
+            }
+
+            Server.ScriptTimeout = 600;
+
+            string uploadsFolder = Server.MapPath("~/ExcelUploads/");
+            if (!Directory.Exists(uploadsFolder)) { Directory.CreateDirectory(uploadsFolder); }
+            string filePath = Path.Combine(uploadsFolder, Guid.NewGuid().ToString("N") + ".xlsx");
+
+            try
+            {
+                fuExcel.SaveAs(filePath);
+
+                // existing grades / subjects are looked up once instead of once per row
+                List<FbDoc> grades = FirebaseService.GetAll("grades", Token);
+                Dictionary<string, List<FbDoc>> subjectsByGrade = new Dictionary<string, List<FbDoc>>();
+                foreach (FbDoc s in FirebaseService.GetAll("subjects", Token))
+                {
+                    string gid = s.Str("gradeId");
+                    if (!subjectsByGrade.ContainsKey(gid)) { subjectsByGrade[gid] = new List<FbDoc>(); }
+                    subjectsByGrade[gid].Add(s);
+                }
+
+                List<string> questionIds = new List<string>();
+                List<Dictionary<string, object>> questionDocs = new List<Dictionary<string, object>>();
+                int skipped = 0;
+                string firstProblem = "";
+
+                using (XLWorkbook workbook = new XLWorkbook(filePath))
+                {
+                    IXLWorksheet ws = workbook.Worksheets.First();
+                    IXLRow lastRow = ws.LastRowUsed();
+                    if (lastRow == null)
+                    {
+                        lblMsg.Text = "Excel file has no data.";
+                        return;
+                    }
+                    int rowCount = lastRow.RowNumber();
+
+                    for (int row = 2; row <= rowCount; row++)      // row 1 = header
+                    {
+                        string gradeName = Cell(ws, row, 1);
+                        string subjectName = Cell(ws, row, 2);
+                        string testCode = NormalizeTestCode(Cell(ws, row, 3));
+                        string question = Cell(ws, row, 4);
+                        string optionA = Cell(ws, row, 5);
+                        string optionB = Cell(ws, row, 6);
+                        string answer = Cell(ws, row, 7);
+
+                        if (gradeName.Length == 0 && subjectName.Length == 0 && question.Length == 0) { continue; }   // blank line
+
+                        string problem = null;
+                        if (gradeName.Length == 0 || subjectName.Length == 0 || question.Length == 0) { problem = "grade, subject and question are required"; }
+                        else if (testCode == null) { problem = "test must be M1, M2, M3 or FN"; }
+                        else if (optionA.Length == 0 || optionB.Length == 0 || answer.Length == 0) { problem = "both options and the correct answer are required"; }
+
+                        if (problem != null)
+                        {
+                            skipped++;
+                            if (firstProblem.Length == 0) { firstProblem = "row " + row + ": " + problem; }
+                            continue;
+                        }
+
+                        // grade: find by name (case-insensitive) or create
+                        FbDoc grade = grades.FirstOrDefault(g => string.Equals(g.Str("name").Trim(), gradeName, StringComparison.OrdinalIgnoreCase));
+                        if (grade == null)
+                        {
+                            Dictionary<string, object> gf = new Dictionary<string, object>();
+                            int number = NumberIn(gradeName);
+                            gf["name"] = gradeName;
+                            gf["image"] = "";
+                            gf["order"] = number > 0 ? number : 99;
+                            string newId = FirebaseService.Create("grades", null, gf, Token);
+                            grade = new FbDoc();
+                            grade.Id = newId;
+                            grade.Fields = gf;
+                            grades.Add(grade);
+                        }
+
+                        // subject: match its name or its short code ("Bio" matches the "bio" code), or create
+                        List<FbDoc> subjects;
+                        if (!subjectsByGrade.TryGetValue(grade.Id, out subjects))
+                        {
+                            subjects = new List<FbDoc>();
+                            subjectsByGrade[grade.Id] = subjects;
+                        }
+                        FbDoc subject = subjects.FirstOrDefault(s =>
+                            string.Equals(s.Str("name").Trim(), subjectName, StringComparison.OrdinalIgnoreCase) ||
+                            string.Equals(s.Str("code").Trim(), subjectName, StringComparison.OrdinalIgnoreCase));
+                        if (subject == null)
+                        {
+                            Dictionary<string, object> sf = new Dictionary<string, object>();
+                            sf["gradeId"] = grade.Id;
+                            sf["name"] = subjectName;
+                            sf["image"] = "";
+                            sf["order"] = subjects.Count + 1;
+                            string newId = FirebaseService.Create("subjects", null, sf, Token);
+                            subject = new FbDoc();
+                            subject.Id = newId;
+                            subject.Fields = sf;
+                            subjects.Add(subject);
+                        }
+
+                        Dictionary<string, object> q = new Dictionary<string, object>();
+                        q["gradeId"] = grade.Id;
+                        q["subjectId"] = subject.Id;
+                        q["subject"] = subject.Str("name");
+                        q["testCode"] = testCode;
+                        q["questionText"] = question;
+                        q["optionA"] = optionA;
+                        q["optionB"] = optionB;
+                        q["correctAnswer"] = answer;
+                        q["image"] = "";
+                        questionIds.Add(Guid.NewGuid().ToString("N"));
+                        questionDocs.Add(q);
+                    }
+                }
+
+                if (questionDocs.Count > 0) { FirebaseService.SetMany("questions", questionIds, questionDocs, Token); }
+
+                lblMsg.ForeColor = System.Drawing.Color.Green;
+                lblMsg.Text = HttpUtility.HtmlEncode("Excel import finished. Inserted: " + questionDocs.Count + ", Skipped: " + skipped + "."
+                    + (firstProblem.Length > 0 ? " First problem - " + firstProblem + "." : ""));
+
+                RefreshGradeDependentLists();
+                BindGrades();
+            }
+            catch (FirebaseException ex)
+            {
+                lblMsg.ForeColor = System.Drawing.Color.Red;
+                lblMsg.Text = HttpUtility.HtmlEncode("Excel import stopped: " + ex.Message);
             }
             catch (Exception ex)
             {
-                Response.Write("<script>alert('Error: " + ex.Message + "');</script>");
+                lblMsg.ForeColor = System.Drawing.Color.Red;
+                lblMsg.Text = HttpUtility.HtmlEncode("Excel import failed: " + ex.Message);
             }
-        }
-
-
-        private int GetOrInsertSubject(int gradeId, string subjectName)
-        {
-            if (gradeId == 0 || string.IsNullOrEmpty(subjectName))
-                return 0;
-
-            using (SqlConnection con = new SqlConnection(connectionString))
+            finally
             {
-                con.Open();
-                SqlCommand checkCmd = new SqlCommand("SELECT Id FROM Subjects WHERE GradeId=@GradeId AND Subject=@Subject", con);
-                checkCmd.Parameters.AddWithValue("@GradeId", gradeId);
-                checkCmd.Parameters.AddWithValue("@Subject", subjectName);
-                object result = checkCmd.ExecuteScalar();
-                if (result != null)
-                    return Convert.ToInt32(result);
-
-                SqlCommand insertCmd = new SqlCommand("INSERT INTO Subjects (GradeId, Subject) OUTPUT INSERTED.Id VALUES (@GradeId, @Subject)", con);
-                insertCmd.Parameters.AddWithValue("@GradeId", gradeId);
-                insertCmd.Parameters.AddWithValue("@Subject", subjectName);
-                return (int)insertCmd.ExecuteScalar();
+                try { if (File.Exists(filePath)) { File.Delete(filePath); } } catch (IOException) { }
             }
         }
-        private int GetOrInsertMonthlyTest(int subjectId, string testCode)
+
+        // =====================================================================
+        // View / edit / delete questions
+        // =====================================================================
+
+        private void LoadViewGradeList()
         {
-            if (subjectId == 0)
-                return 0;
-
-            // Use empty string if testCode is null to avoid null DB parameter issues
-            string code = testCode ?? "";
-
-            using (SqlConnection con = new SqlConnection(connectionString))
-            {
-                con.Open();
-                SqlCommand checkCmd = new SqlCommand("SELECT Id FROM MonthlyTest WHERE SubjectId=@sid AND TestCode=@code", con);
-                checkCmd.Parameters.AddWithValue("@sid", subjectId);
-                checkCmd.Parameters.AddWithValue("@code", code);
-                object result = checkCmd.ExecuteScalar();
-                if (result != null)
-                    return Convert.ToInt32(result);
-
-                SqlCommand insertCmd = new SqlCommand("INSERT INTO MonthlyTest (SubjectId, TestCode) OUTPUT INSERTED.Id VALUES (@sid, @code)", con);
-                insertCmd.Parameters.AddWithValue("@sid", subjectId);
-                insertCmd.Parameters.AddWithValue("@code", code);
-                return (int)insertCmd.ExecuteScalar();
-            }
+            FillList(ddlGradeView, AllGrades(), "name", "--Select Grade--");
+            ddlSubjectView.Items.Clear();
+            ddlSubjectView.Items.Add(new ListItem("--Select Subject--", "0"));
         }
-
-
-
-
-        private void InsertQuestion(int testId, string questionText, string optionA, string optionB, string correctAnswer, string image)
-        {
-            if (testId == 0 || string.IsNullOrEmpty(questionText))
-                return;
-
-            using (SqlConnection con = new SqlConnection(connectionString))
-            {
-                con.Open();
-                SqlCommand cmd = new SqlCommand(
-                    @"INSERT INTO Questions (TestId, QuestionText, OptionA, OptionB, CorrectAnswer, Image)
-                      VALUES (@TestId, @QuestionText, @OptionA, @OptionB, @CorrectAnswer, @Image)", con);
-
-                cmd.Parameters.AddWithValue("@TestId", testId);
-                cmd.Parameters.AddWithValue("@QuestionText", questionText);
-                cmd.Parameters.AddWithValue("@OptionA", (object)optionA ?? DBNull.Value);
-                cmd.Parameters.AddWithValue("@OptionB", (object)optionB ?? DBNull.Value);
-                cmd.Parameters.AddWithValue("@CorrectAnswer", (object)correctAnswer ?? DBNull.Value);
-                cmd.Parameters.AddWithValue("@Image", (object)image ?? DBNull.Value);
-
-                cmd.ExecuteNonQuery();
-            }
-        }
-      
-          
-
-        private void LoadGrades()
-        {
-            using (SqlConnection con = new SqlConnection(connectionString))
-            {
-                con.Open();
-                SqlCommand cmd = new SqlCommand("SELECT Id, Grade FROM Grade", con);
-                SqlDataReader dr = cmd.ExecuteReader();
-                ddlGradeView.DataSource = dr;
-                ddlGradeView.DataTextField = "Grade";
-                ddlGradeView.DataValueField = "Id";
-                ddlGradeView.DataBind();
-            }
-            ddlGradeView.Items.Insert(0, new ListItem("--Select Grade--", "0"));
-        }
-        protected void ddlGenGrade_SelectedIndexChanged(object sender, EventArgs e)
-        {
-            int gradeId = int.Parse(ddlGenGrade.SelectedValue);
-
-            using (SqlConnection con = new SqlConnection(connectionString))
-            {
-                con.Open();
-                SqlCommand cmd = new SqlCommand("SELECT Id, Subject FROM Subjects WHERE GradeId=@GradeId", con);
-                cmd.Parameters.AddWithValue("@GradeId", gradeId);
-                SqlDataReader dr = cmd.ExecuteReader();
-
-                ddlGenSubject.DataSource = dr;
-                ddlGenSubject.DataTextField = "Subject";
-                ddlGenSubject.DataValueField = "Id";
-                ddlGenSubject.DataBind();
-            }
-
-            ddlGenSubject.Items.Insert(0, new ListItem("--Select Subject--", "0"));
-
-            // Optionally, clear GridView
-            gvQuestions.DataSource = null;
-            gvQuestions.DataBind();
-            hfActiveSection.Value = "quiz-add";
-            ScriptManager.RegisterStartupScript(this, this.GetType(), "showSection",
-                "showSection('" + hfActiveSection.Value + "');", true);
-        }
-
 
         protected void ddlGradeView_SelectedIndexChanged(object sender, EventArgs e)
         {
-            LoadSubjects(int.Parse(ddlGradeView.SelectedValue));
             hfActiveSection.Value = "quiz-view";
-        }
-
-        private void LoadSubjects(int gradeId)
-        {
-            using (SqlConnection con = new SqlConnection(connectionString))
+            Run(delegate
             {
-                con.Open();
-                SqlCommand cmd = new SqlCommand("SELECT Id, Subject FROM Subjects WHERE GradeId=@GradeId", con);
-                cmd.Parameters.AddWithValue("@GradeId", gradeId);
-                SqlDataReader dr = cmd.ExecuteReader();
-                ddlSubjectView.DataSource = dr;
-                ddlSubjectView.DataTextField = "Subject";
-                ddlSubjectView.DataValueField = "Id";
-                ddlSubjectView.DataBind();
-            }
-            ddlSubjectView.Items.Insert(0, new ListItem("--Select Subject--", "0"));
-            gvQuestions.DataSource = null;
-            gvQuestions.DataBind();
+                if (HasChoice(ddlGradeView.SelectedValue))
+                {
+                    FillList(ddlSubjectView, SubjectsOfGrade(ddlGradeView.SelectedValue), "name", "--Select Subject--");
+                }
+                else
+                {
+                    ddlSubjectView.Items.Clear();
+                    ddlSubjectView.Items.Add(new ListItem("--Select Subject--", "0"));
+                }
+                gvQuestions.EditIndex = -1;
+                LoadQuestions();
+            });
         }
 
-       
+        protected void ddlSubjectView_SelectedIndexChanged(object sender, EventArgs e)
+        {
+            hfActiveSection.Value = "quiz-view";
+            Run(delegate
+            {
+                gvQuestions.EditIndex = -1;
+                LoadQuestions();      // show the selected test straight away
+            });
+        }
 
         protected void ddlTestView_SelectedIndexChanged(object sender, EventArgs e)
         {
-            LoadQuestions();
+            hfActiveSection.Value = "quiz-view";
+            Run(delegate
+            {
+                gvQuestions.EditIndex = -1;
+                LoadQuestions();
+            });
         }
 
         private void LoadQuestions()
         {
-            int subjectId = int.Parse(ddlSubjectView.SelectedValue);
-            string testCode = ddlTestView.SelectedValue;
-
-            using (SqlConnection con = new SqlConnection(connectionString))
+            string subjectId = ddlSubjectView.SelectedValue;
+            if (!HasChoice(subjectId))
             {
-                con.Open();
-                SqlCommand cmd = new SqlCommand(@"
-            SELECT q.Id, q.QuestionText, q.OptionA, q.OptionB, q.CorrectAnswer
-            FROM Questions q
-            INNER JOIN MonthlyTest m ON q.TestId = m.Id
-            WHERE m.SubjectId=@SubjectId AND m.TestCode=@TestCode", con);
-                cmd.Parameters.AddWithValue("@SubjectId", subjectId);
-                cmd.Parameters.AddWithValue("@TestCode", testCode);
-                SqlDataAdapter da = new SqlDataAdapter(cmd);
-                DataTable dt = new DataTable();
-                da.Fill(dt);
-                gvQuestions.DataSource = dt;
+                gvQuestions.DataSource = null;
                 gvQuestions.DataBind();
+                return;
             }
+
+            Dictionary<string, object> where = new Dictionary<string, object>();
+            where["subjectId"] = subjectId;
+            where["testCode"] = ddlTestView.SelectedValue;
+
+            List<FbDoc> list = FirebaseService.Query("questions", where, Token)
+                .OrderBy(q => q.Str("questionText"), StringComparer.CurrentCulture)
+                .ToList();
+
+            gvQuestions.DataSource = PageHelpers.ToTable(list,
+                new string[] { "QuestionText", "OptionA", "OptionB", "CorrectAnswer" },
+                new string[] { "questionText", "optionA", "optionB", "correctAnswer" });
+            gvQuestions.DataBind();
         }
 
         protected void gvQuestions_RowEditing(object sender, GridViewEditEventArgs e)
         {
-            gvQuestions.EditIndex = e.NewEditIndex;
-            LoadQuestions(); // reload data
             hfActiveSection.Value = "quiz-view";
+            gvQuestions.EditIndex = e.NewEditIndex;
+            Run(LoadQuestions);
         }
 
         protected void gvQuestions_RowCancelingEdit(object sender, GridViewCancelEditEventArgs e)
         {
+            hfActiveSection.Value = "quiz-view";
             gvQuestions.EditIndex = -1;
-            LoadQuestions();
+            Run(LoadQuestions);
         }
 
         protected void gvQuestions_RowUpdating(object sender, GridViewUpdateEventArgs e)
         {
-            int questionId = Convert.ToInt32(gvQuestions.DataKeys[e.RowIndex].Value);
+            hfActiveSection.Value = "quiz-view";
+            string questionId = Convert.ToString(gvQuestions.DataKeys[e.RowIndex].Value);
             GridViewRow row = gvQuestions.Rows[e.RowIndex];
 
-            string questionText = ((TextBox)row.Cells[0].Controls[0]).Text.Trim();
-            string optionA = ((TextBox)row.Cells[1].Controls[0]).Text.Trim();
-            string optionB = ((TextBox)row.Cells[2].Controls[0]).Text.Trim();
-            string correctAnswer = ((TextBox)row.Cells[3].Controls[0]).Text.Trim();
+            Dictionary<string, object> f = new Dictionary<string, object>();
+            f["questionText"] = ((TextBox)row.Cells[0].Controls[0]).Text.Trim();
+            f["optionA"] = ((TextBox)row.Cells[1].Controls[0]).Text.Trim();
+            f["optionB"] = ((TextBox)row.Cells[2].Controls[0]).Text.Trim();
+            f["correctAnswer"] = ((TextBox)row.Cells[3].Controls[0]).Text.Trim();
 
-            using (SqlConnection con = new SqlConnection(connectionString))
+            Run(delegate
             {
-                con.Open();
-                SqlCommand cmd = new SqlCommand(@"UPDATE Questions 
-                                         SET QuestionText=@QuestionText, OptionA=@OptionA, OptionB=@OptionB, CorrectAnswer=@CorrectAnswer
-                                         WHERE Id=@Id", con);
-                cmd.Parameters.AddWithValue("@QuestionText", questionText);
-                cmd.Parameters.AddWithValue("@OptionA", optionA);
-                cmd.Parameters.AddWithValue("@OptionB", optionB);
-                cmd.Parameters.AddWithValue("@CorrectAnswer", correctAnswer);
-                cmd.Parameters.AddWithValue("@Id", questionId);
-                cmd.ExecuteNonQuery();
-            }
-
-            gvQuestions.EditIndex = -1;
-            LoadQuestions();
+                FirebaseService.Update("questions", questionId, f, Token);
+                gvQuestions.EditIndex = -1;
+                LoadQuestions();
+            });
         }
 
         protected void gvQuestions_RowDeleting(object sender, GridViewDeleteEventArgs e)
         {
-            int questionId = Convert.ToInt32(gvQuestions.DataKeys[e.RowIndex].Value);
-
-            using (SqlConnection con = new SqlConnection(connectionString))
+            hfActiveSection.Value = "quiz-view";
+            string questionId = Convert.ToString(gvQuestions.DataKeys[e.RowIndex].Value);
+            Run(delegate
             {
-                con.Open();
-                SqlCommand cmd = new SqlCommand("DELETE FROM Questions WHERE Id=@Id", con);
-                cmd.Parameters.AddWithValue("@Id", questionId);
-                cmd.ExecuteNonQuery();
-            }
-
-            LoadQuestions();
+                FirebaseService.Delete("questions", questionId, Token);
+                LoadQuestions();
+                LoadDashboardCounts();
+            });
         }
 
+        // =====================================================================
+        // Grades
+        // =====================================================================
 
         private void BindGrades()
         {
-            using (SqlConnection con = new SqlConnection(connectionString))
-            {
-                string query = "SELECT Id, Grade FROM Grade";
-                using (SqlCommand cmd = new SqlCommand(query, con))
-                {
-                    con.Open();
-                    SqlDataReader reader = cmd.ExecuteReader();
-                    gvGrades.DataSource = reader;
-                    gvGrades.DataBind();
-                    con.Close();
-                }
-            }
+            gvGrades.DataSource = PageHelpers.ToTable(AllGrades(), new string[] { "Grade" }, new string[] { "name" });
+            gvGrades.DataBind();
         }
 
         protected void gvGrades_RowEditing(object sender, GridViewEditEventArgs e)
         {
+            hfActiveSection.Value = "grade-view";
             gvGrades.EditIndex = e.NewEditIndex;
-            BindGrades();
+            Run(BindGrades);
         }
 
         protected void gvGrades_RowCancelingEdit(object sender, GridViewCancelEditEventArgs e)
         {
+            hfActiveSection.Value = "grade-view";
             gvGrades.EditIndex = -1;
-            BindGrades();
+            Run(BindGrades);
         }
 
         protected void gvGrades_RowUpdating(object sender, GridViewUpdateEventArgs e)
         {
-            int id = Convert.ToInt32(gvGrades.DataKeys[e.RowIndex].Value);
-            GridViewRow row = gvGrades.Rows[e.RowIndex];
-            string gradeName = ((TextBox)row.Cells[0].Controls[0]).Text;
+            hfActiveSection.Value = "grade-view";
+            string id = Convert.ToString(gvGrades.DataKeys[e.RowIndex].Value);
+            string gradeName = ((TextBox)gvGrades.Rows[e.RowIndex].Cells[0].Controls[0]).Text.Trim();
 
-            using (SqlConnection con = new SqlConnection(connectionString))
+            Run(delegate
             {
-                string query = "UPDATE Grade SET Grade=@GradeName WHERE Id=@Id";
-                using (SqlCommand cmd = new SqlCommand(query, con))
+                if (gradeName.Length == 0)
                 {
-                    cmd.Parameters.AddWithValue("@GradeName", gradeName);
-                    cmd.Parameters.AddWithValue("@Id", id);
-                    con.Open();
-                    cmd.ExecuteNonQuery();
-                    con.Close();
+                    PageHelpers.Alert(this, "The grade name cannot be empty.");
+                    return;
                 }
-            }
-
-            gvGrades.EditIndex = -1;
-            BindGrades();
+                Dictionary<string, object> f = new Dictionary<string, object>();
+                f["name"] = gradeName;
+                FirebaseService.Update("grades", id, f, Token);
+                gvGrades.EditIndex = -1;
+                BindGrades();
+                RefreshGradeDependentLists();
+            });
         }
 
         protected void gvGrades_RowDeleting(object sender, GridViewDeleteEventArgs e)
         {
-            int id = Convert.ToInt32(gvGrades.DataKeys[e.RowIndex].Value);
+            hfActiveSection.Value = "grade-view";
+            string id = Convert.ToString(gvGrades.DataKeys[e.RowIndex].Value);
 
-            using (SqlConnection con = new SqlConnection(connectionString))
+            Run(delegate
             {
-                string query = "DELETE FROM Grade WHERE Id=@Id";
-                using (SqlCommand cmd = new SqlCommand(query, con))
-                {
-                    cmd.Parameters.AddWithValue("@Id", id);
-                    con.Open();
-                    cmd.ExecuteNonQuery();
-                    con.Close();
-                }
-            }
-
-            BindGrades();
+                // a grade takes its subjects and questions with it (SQL used to refuse because of foreign keys)
+                foreach (FbDoc s in SubjectsOfGrade(id)) { DeleteSubjectCascade(s.Id); }
+                FirebaseService.Delete("grades", id, Token);
+                BindGrades();
+                RefreshGradeDependentLists();
+            });
         }
+
+        // =====================================================================
+        // Subjects
+        // =====================================================================
 
         private void BindGradesForSubjects()
         {
-            using (SqlConnection con = new SqlConnection(connectionString))
-            {
-                con.Open();
-                SqlCommand cmd = new SqlCommand("SELECT Id, Grade FROM Grade ORDER BY Id", con);
-                SqlDataReader dr = cmd.ExecuteReader();
-                ddlSubjectViewGrade.DataSource = dr;
-                ddlSubjectViewGrade.DataTextField = "Grade";
-                ddlSubjectViewGrade.DataValueField = "Id";
-                ddlSubjectViewGrade.DataBind();
-            }
-            ddlSubjectViewGrade.Items.Insert(0, new ListItem("Select Grade", "0"));
+            FillList(ddlSubjectViewGrade, AllGrades(), "name", "Select Grade");
         }
 
         private void BindSubjectsGrid()
         {
-            int gradeId = int.Parse(ddlSubjectViewGrade.SelectedValue);
-            if (gradeId == 0) { gvSubjects.DataSource = null; gvSubjects.DataBind(); return; }
-
-            using (SqlConnection con = new SqlConnection(connectionString))
+            string gradeId = ddlSubjectViewGrade.SelectedValue;
+            if (!HasChoice(gradeId))
             {
-                con.Open();
-                SqlCommand cmd = new SqlCommand("SELECT Id, Subject FROM Subjects WHERE GradeId=@grade", con);
-                cmd.Parameters.AddWithValue("@grade", gradeId);
-                SqlDataReader dr = cmd.ExecuteReader();
-                gvSubjects.DataSource = dr;
+                gvSubjects.DataSource = null;
                 gvSubjects.DataBind();
+                return;
             }
+            gvSubjects.DataSource = PageHelpers.ToTable(SubjectsOfGrade(gradeId), new string[] { "Subject" }, new string[] { "name" });
+            gvSubjects.DataBind();
         }
 
         protected void ddlSubjectViewGrade_SelectedIndexChanged(object sender, EventArgs e)
         {
             hfActiveSection.Value = "subject-view";
-            BindSubjectsGrid();
+            gvSubjects.EditIndex = -1;
+            Run(BindSubjectsGrid);
         }
 
         protected void btnAddNewSubject_Click(object sender, EventArgs e)
         {
+            hfActiveSection.Value = "subject-view";
             string subjectName = txtNewSubject.Text.Trim();
-            int gradeId = int.Parse(ddlSubjectViewGrade.SelectedValue);
+            string gradeId = ddlSubjectViewGrade.SelectedValue;
 
-            if (string.IsNullOrEmpty(subjectName) || gradeId == 0)
+            if (subjectName.Length == 0 || !HasChoice(gradeId))
             {
-                ClientScript.RegisterStartupScript(this.GetType(), "alert", "alert('Please enter subject and select grade.');", true);
+                PageHelpers.Alert(this, "Please enter subject and select grade.");
                 return;
             }
 
-            using (SqlConnection con = new SqlConnection(connectionString))
+            Run(delegate
             {
-                con.Open();
-                SqlCommand cmd = new SqlCommand("INSERT INTO Subjects (Subject, GradeId) VALUES (@name, @grade)", con);
-                cmd.Parameters.AddWithValue("@name", subjectName);
-                cmd.Parameters.AddWithValue("@grade", gradeId);
-                cmd.ExecuteNonQuery();
-            }
+                List<FbDoc> existing = SubjectsOfGrade(gradeId);
+                if (existing.Any(s => string.Equals(s.Str("name").Trim(), subjectName, StringComparison.OrdinalIgnoreCase)))
+                {
+                    PageHelpers.Alert(this, "This grade already has that subject.");
+                    return;
+                }
 
-            txtNewSubject.Text = "";
-            BindSubjectsGrid();
+                Dictionary<string, object> f = new Dictionary<string, object>();
+                f["gradeId"] = gradeId;
+                f["name"] = subjectName;
+                f["image"] = "";
+                f["order"] = existing.Count + 1;
+                FirebaseService.Create("subjects", null, f, Token);
+
+                txtNewSubject.Text = "";
+                BindSubjectsGrid();
+                LoadDashboardCounts();
+            });
         }
-
 
         protected void gvSubjects_RowEditing(object sender, GridViewEditEventArgs e)
         {
+            hfActiveSection.Value = "subject-view";
             gvSubjects.EditIndex = e.NewEditIndex;
-            BindSubjectsGrid();
+            Run(BindSubjectsGrid);
         }
 
         protected void gvSubjects_RowCancelingEdit(object sender, GridViewCancelEditEventArgs e)
         {
+            hfActiveSection.Value = "subject-view";
             gvSubjects.EditIndex = -1;
-            BindSubjectsGrid();
+            Run(BindSubjectsGrid);
         }
 
         protected void gvSubjects_RowUpdating(object sender, GridViewUpdateEventArgs e)
         {
-            int subjectId = Convert.ToInt32(gvSubjects.DataKeys[e.RowIndex].Value);
-            GridViewRow row = gvSubjects.Rows[e.RowIndex];
-            string subjectName = ((TextBox)row.Cells[0].Controls[0]).Text.Trim();
+            hfActiveSection.Value = "subject-view";
+            string subjectId = Convert.ToString(gvSubjects.DataKeys[e.RowIndex].Value);
+            string subjectName = ((TextBox)gvSubjects.Rows[e.RowIndex].Cells[0].Controls[0]).Text.Trim();
 
-            using (SqlConnection con = new SqlConnection(connectionString))
+            Run(delegate
             {
-                con.Open();
-                SqlCommand cmd = new SqlCommand("UPDATE Subjects SET Subject=@name WHERE Id=@id", con);
-                cmd.Parameters.AddWithValue("@name", subjectName);
-                cmd.Parameters.AddWithValue("@id", subjectId);
-                cmd.ExecuteNonQuery();
-            }
+                if (subjectName.Length == 0)
+                {
+                    PageHelpers.Alert(this, "The subject name cannot be empty.");
+                    return;
+                }
 
-            gvSubjects.EditIndex = -1;
-            BindSubjectsGrid();
+                Dictionary<string, object> f = new Dictionary<string, object>();
+                f["name"] = subjectName;
+                FirebaseService.Update("subjects", subjectId, f, Token);
+
+                // Quizzes find their questions by subject name, so renamed subjects must carry their questions along.
+                foreach (FbDoc q in FirebaseService.Query("questions", "subjectId", subjectId, Token))
+                {
+                    Dictionary<string, object> qf = new Dictionary<string, object>();
+                    qf["subject"] = subjectName;
+                    FirebaseService.Update("questions", q.Id, qf, Token);
+                }
+
+                gvSubjects.EditIndex = -1;
+                BindSubjectsGrid();
+            });
         }
 
         protected void gvSubjects_RowDeleting(object sender, GridViewDeleteEventArgs e)
         {
-            int subjectIdToDelete = Convert.ToInt32(gvSubjects.DataKeys[e.RowIndex].Value);
+            hfActiveSection.Value = "subject-view";
+            string subjectId = Convert.ToString(gvSubjects.DataKeys[e.RowIndex].Value);
 
-            using (SqlConnection con = new SqlConnection(connectionString))
-    {
-        con.Open();
-        SqlTransaction transaction = con.BeginTransaction();
-
-        try
-        {
-            // STEP 1: Delete all dependent MonthlyTest records
-            string sqlDeleteTests = "DELETE FROM MonthlyTest WHERE SubjectId = @SubjectId";
-            using (SqlCommand cmdTests = new SqlCommand(sqlDeleteTests, con, transaction))
+            Run(delegate
             {
-                cmdTests.Parameters.AddWithValue("@SubjectId", subjectIdToDelete);
-                cmdTests.ExecuteNonQuery();
-            }
-
-            // STEP 2: Delete the Subject record (now safe)
-            string sqlDeleteSubject = "DELETE FROM Subjects WHERE Id = @SubjectId";
-            using (SqlCommand cmdSubject = new SqlCommand(sqlDeleteSubject, con, transaction))
-            {
-                cmdSubject.Parameters.AddWithValue("@SubjectId", subjectIdToDelete);
-                cmdSubject.ExecuteNonQuery();
-            }
-
-            // If both commands succeed, commit the transaction
-            transaction.Commit();
+                DeleteSubjectCascade(subjectId);
+                BindSubjectsGrid();
+                LoadDashboardCounts();
+            });
         }
-        catch (Exception ex)
-        {
-            // If anything fails, rollback all changes
-            transaction.Rollback();
-            // Log the error (ex.Message) and inform the user
-            // You might want to display a custom error message instead of re-throwing the raw exception.
-        }
-    }
-            BindGradesForSubjects();
-            BindSubjectsGrid();
-        }
-        protected void ddlSubjectView_SelectedIndexChanged(object sender, EventArgs e)
-        {
-            if (ddlSubjectView.SelectedValue != "0")
-                LoadTestsForSubject(int.Parse(ddlSubjectView.SelectedValue));
-
-            gvQuestions.DataSource = null;
-            gvQuestions.DataBind();
-            hfActiveSection.Value = "quiz-view";
-        }
-
-        private void LoadTestsForSubject(int subjectId)
-        {
-            using (SqlConnection con = new SqlConnection(connectionString))
-            {
-                con.Open();
-                SqlCommand cmd = new SqlCommand(
-                    "SELECT DISTINCT TestCode FROM MonthlyTest WHERE SubjectId=@sub",
-                    con
-                );
-                cmd.Parameters.AddWithValue("@sub", subjectId);
-
-                SqlDataReader dr = cmd.ExecuteReader();
-                ddlTestView.DataSource = dr;
-                ddlTestView.DataTextField = "TestCode";
-                ddlTestView.DataValueField = "TestCode";
-                ddlTestView.DataBind();
-            }
-
-            ddlTestView.Items.Insert(0, new ListItem("--Select Test--", ""));
-        }
-
-
     }
 }
-        
-
-
