@@ -94,6 +94,7 @@
       <SubType>Designer</SubType>
     </Content>
     <None Include="firebase.json" />
+    <None Include="secrets.config.example" />
     <None Include="firestore.rules" />
     <None Include="firestore.indexes.json" />
     <None Include="FIREBASE_SETUP.md" />
@@ -150,6 +151,8 @@
     <Content Include="IMG\Myanmar.png" />
     <Content Include="IMG\pp.png" />
     <Content Include="index.aspx" />
+    <Content Include="AdminAI.aspx" />
+    <Content Include="EduNews.aspx" />
     <Content Include="LoginForm.aspx" />
     <Content Include="mapScript.js" />
     <Content Include="Scripts\myanmar-layout.js" />
@@ -185,7 +188,22 @@
     <Compile Include="EachOfMyanmarChar.aspx.designer.cs">
       <DependentUpon>EachOfMyanmarChar.aspx</DependentUpon>
     </Compile>
+    <Compile Include="Firebase\AiService.cs" />
     <Compile Include="Firebase\FirebaseService.cs" />
+    <Compile Include="AdminAI.aspx.cs">
+      <DependentUpon>AdminAI.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="AdminAI.aspx.designer.cs">
+      <DependentUpon>AdminAI.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="EduNews.aspx.cs">
+      <DependentUpon>EduNews.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="EduNews.aspx.designer.cs">
+      <DependentUpon>EduNews.aspx</DependentUpon>
+    </Compile>
     <Compile Include="Firebase\PageHelpers.cs" />
     <Compile Include="Firebase\SeedData.cs" />
     <Compile Include="Global.asax.cs">

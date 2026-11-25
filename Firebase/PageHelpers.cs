@@ -1,6 +1,7 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Text;
 using System.Web;
 using System.Web.UI;
 
@@ -78,6 +79,26 @@ namespace EDUBox
                 dt.Rows.Add(row);
             }
             return dt;
+        }
+        /// <summary>
+        /// Turns stored sources ("title TAB url" per line) into safe links (only http/https, everything encoded).
+        /// </summary>
+        public static string SourcesHtml(string stored)
+        {
+            if (string.IsNullOrEmpty(stored)) { return ""; }
+            StringBuilder sb = new StringBuilder();
+            foreach (string line in stored.Split(new char[] { '\n' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                int tab = line.IndexOf('\t');
+                if (tab <= 0) { continue; }
+                string title = line.Substring(0, tab).Trim();
+                string url = line.Substring(tab + 1).Trim();
+                if (!(url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || url.StartsWith("http://", StringComparison.OrdinalIgnoreCase))) { continue; }
+                if (sb.Length > 0) { sb.Append(" &middot; "); }
+                sb.Append("<a href=\"").Append(HttpUtility.HtmlAttributeEncode(url)).Append("\" target=\"_blank\" rel=\"noopener noreferrer\">")
+                  .Append(HttpUtility.HtmlEncode(title)).Append("</a>");
+            }
+            return sb.ToString();
         }
     }
 }

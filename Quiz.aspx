@@ -389,6 +389,7 @@
                     <div class="quiz-area">
                         <div class="image-container">
                             <asp:Image CssClass="img" ID="quizImg" runat="server" />
+                            <asp:Literal ID="litImgCredit" runat="server"></asp:Literal>
                         </div>
 
                         <div class="question-box">

@@ -578,6 +578,7 @@ body {
 
          </div>
           <a href="#" class="menu-item" onclick="showSection('subject-view'); return false;"> <i class="fas fa-book"></i>Add & View All Subject</a>
+          <a href="AdminAI.aspx" class="menu-item"><i class="fas fa-wand-magic-sparkles"></i> AI Assistant</a>
           <a href="LoginForm.aspx?logout=1" class="menu-item"><i class="fas fa-right-from-bracket"></i> Logout</a>
             
           

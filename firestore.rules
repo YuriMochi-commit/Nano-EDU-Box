@@ -20,6 +20,12 @@ service cloud.firestore {
     match /typing/{id}            { allow read: if true; allow write: if isAdmin(); }
     match /typingParagraphs/{id}  { allow read: if true; allow write: if isAdmin(); }
 
+    // Education information page: the public reads what an admin approved.
+    match /eduNews/{id}           { allow read: if true; allow write: if isAdmin(); }
+
+    // AI suggestions waiting for an admin to approve them: admins only.
+    match /aiDrafts/{id}          { allow read, write: if isAdmin(); }
+
     // Quiz results: the website may add a result (with sane values), only admins may read/change/delete.
     match /results/{id} {
       allow create: if request.resource.data.keys().hasOnly(['gradeId','subject','testCode','score','total','percent','createdAt'])

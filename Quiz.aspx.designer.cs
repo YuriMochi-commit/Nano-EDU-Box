@@ -94,6 +94,15 @@ namespace EDUBox {
         protected global::System.Web.UI.WebControls.Image quizImg;
         
         /// <summary>
+        /// litImgCredit control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Literal litImgCredit;
+        
+        /// <summary>
         /// litQuestionText control.
         /// </summary>
         /// <remarks>

@@ -12,3 +12,6 @@ Uploads/*
 # local Firebase tooling
 .firebase/
 node_modules/
+
+# secrets (Gemini key)
+secrets.config

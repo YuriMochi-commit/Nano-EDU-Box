@@ -89,7 +89,8 @@ namespace EDUBox
                         OptionA = d.Str("optionA"),
                         OptionB = d.Str("optionB"),
                         CorrectAnswer = d.Str("correctAnswer"),
-                        ImageUrl = d.Str("image")
+                        ImageUrl = d.Str("image"),
+                        ImageCredit = d.Str("imageCredit")
                     });
                 }
             }
@@ -119,6 +120,7 @@ namespace EDUBox
             btnA.Visible = btnB.Visible = btnC.Visible = false;
             nextBtn.Visible = false;
             quizImg.Visible = false;
+            litImgCredit.Visible = false;
             lblQuestionNumber.Visible = false;
             stepsContainer.Visible = false;
             timerDisplay.Visible = false;
@@ -163,6 +165,8 @@ namespace EDUBox
             litQuestionText.Text = HttpUtility.HtmlEncode(q.QuestionText);
             quizImg.ImageUrl = q.ImageUrl;
             quizImg.Visible = !string.IsNullOrEmpty(q.ImageUrl);
+            litImgCredit.Visible = quizImg.Visible && !string.IsNullOrEmpty(q.ImageCredit);
+            litImgCredit.Text = "<div style=\"font-size:11px;color:#666;margin-top:4px;\">Image: " + HttpUtility.HtmlEncode(q.ImageCredit) + "</div>";
 
             btnA.Text = options[0];
             btnB.Text = options[1];
@@ -282,6 +286,7 @@ namespace EDUBox
                 btnA.Visible = btnB.Visible = btnC.Visible = false;
                 nextBtn.Visible = false;
                 quizImg.Visible = false;
+                litImgCredit.Visible = false;
                 lblQuestionNumber.Visible = false;
                 stepsContainer.Visible = false;
                 timerDisplay.Visible = false;
@@ -337,6 +342,7 @@ namespace EDUBox
             public string OptionB { get; set; }
             public string CorrectAnswer { get; set; }
             public string ImageUrl { get; set; }
+            public string ImageCredit { get; set; }
         }
     }
 }

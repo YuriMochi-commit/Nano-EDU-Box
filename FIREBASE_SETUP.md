@@ -65,6 +65,20 @@ Firebase Hosting က ASP.NET Web Forms ကို run မပေးပါဘူး
 ဒါကြောင့် ဒီ website ကို **IIS / Azure App Service / somee.com** လို .NET Framework 4.5 ရတဲ့ hosting မှာ တင်ပါ၊ data/login က Firebase မှာ ရှိနေမှာပါ။
 Firebase Hosting မှာပဲ တင်ချင်ရင်တော့ front-end ကို HTML/JS ပြန်ရေးရပါမယ် (နောက်တစ်ဆင့် အနေနဲ့ ကူညီနိုင်ပါတယ်)။
 
+## 8. AI features (Admin AI page + Education News page)
+Admin Dashboard ဘေးက menu ထဲက **AI Assistant** (`AdminAI.aspx`) မှာ အပိုင်း ၃ ခု ရှိပါတယ်။ AI က အကြံပြုရုံပါ၊ Admin က **Approve** မလုပ်မချင်း ကလေးတွေဆီ ရောက်မှာ မဟုတ်ပါဘူး။
+1. **Quiz pictures** - မေးခွန်းကို AI ဖတ်ပြီး Wikimedia Commons ကနေ အခမဲ့ပုံ ရှာပေးပါတယ်။ ရွေးလိုက်ရင် `questions/{id}.image` (+ `imageCredit`) ထဲ ဝင်ပြီး Quiz မှာ credit စာနဲ့ ပေါ်ပါမယ်။
+2. **Typing paragraphs** - English / Myanmar စာပိုဒ် အသစ်ရေးပေးပြီး Approve လုပ်ရင် `typingParagraphs` ထဲ ဝင်ပါတယ်။
+3. **Education information** - Google Search နဲ့ ရှာထားတဲ့ ပညာရေးသတင်း အကျဉ်းချုပ်တွေကို Publish လုပ်ရင် `EduNews.aspx` မှာ ပေါ်ပါမယ်။
+
+**Gemini API key ထည့်နည်း**
+1. https://aistudio.google.com/apikey မှာ key ယူပါ (free tier ရှိပါတယ်)။
+2. `secrets.config.example` ကို copy ကူးပြီး `secrets.config` လို့ နာမည်ပြောင်းကာ key ကို ထည့်ပါ (`Web.config` နဲ့ folder တူရမယ်)။ ဒီဖိုင်ကို `.gitignore` ထဲ ထည့်ထားလို့ GitHub ပေါ် မတက်ပါဘူး။
+3. `Web.config` ရဲ့ `<appSettings>` ကို `<appSettings file="secrets.config">` လို့ ပြင်ပါ (ပြီးသားဆိုရင် ကျော်ပါ)။
+4. **firestore.rules** အသစ်ကို Firebase console > Firestore > Rules မှာ ထပ် Publish လုပ်ပါ (`aiDrafts`, `eduNews` အတွက်)။
+
+Gemini model နာမည်က `Gemini.Model` (Web.config) မှာ ပြောင်းလို့ရပါတယ် (default `gemini-flash-latest`)။
+
 ## Firestore collections
 | Collection | Fields |
 |---|---|
@@ -74,6 +88,8 @@ Firebase Hosting မှာပဲ တင်ချင်ရင်တော့ fron
 | `typing` | `type`, `image`, `typename`, `order` |
 | `typingParagraphs` | `lang` (`en` / `my`), `text` |
 | `results` | `gradeId`, `subject`, `testCode`, `score`, `total`, `percent`, `createdAt` |
+| `eduNews` | `title`, `topic`, `summary`, `sources`, `lang`, `createdAt` (Admin approved, public read) |
+| `aiDrafts` | AI suggestions waiting for approval (`kind` = `image` / `typing` / `news`), admin only |
 | `admins` | `name` (document id = Firebase UID) |
 
 ## Troubleshooting
