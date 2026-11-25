@@ -347,7 +347,7 @@
                             <ul class="dropdown-menu">
                                 <li><a href="index.aspx"><i class="fas fa-scroll"></i> Quiz</a></li>
                                 <li><a href="Typing.aspx"><i class="fas fa-font"></i> Typing</a></li>
-                              
+                                <li><a href="StateClickIntro.aspx"><i class="fas fa-map-location-dot"></i> Myanmar Map</a></li>
                                 <!-- Add more <li> items as needed -->
                             </ul>
                         </li>
