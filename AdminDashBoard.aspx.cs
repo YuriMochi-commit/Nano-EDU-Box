@@ -272,7 +272,16 @@ namespace EDUBox
 
         private static string Cell(IXLWorksheet ws, int row, int col)
         {
-            string v = ws.Cell(row, col).GetValue<string>();
+            IXLCell c = ws.Cell(row, col);
+            string v = null;
+            try { v = c.GetValue<string>(); }
+            catch (Exception)
+            {
+                // formula errors (#NAME?, #N/A ...) or text beginning with "=" cannot be read as a string
+                try { v = c.GetFormattedString(); }
+                catch (Exception) { v = null; }
+            }
+            if (v != null && v.StartsWith("#") && v.EndsWith("?")) { v = null; }   // "#NAME?" style leftovers
             return v == null ? "" : v.Trim();
         }
 
