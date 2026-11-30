@@ -11,3 +11,11 @@ D:\EDUBox\EDUBox\EDUBox\bin\ExcelNumberFormat.xml
 D:\EDUBox\EDUBox\EDUBox\obj\Debug\EDUBox.dll
 D:\EDUBox\EDUBox\EDUBox\obj\Debug\EDUBox.pdb
 D:\EDUBox\EDUBox\EDUBox\obj\Debug\EDUBox.csprojResolveAssemblyReference.cache
+D:\New folder\EDUBox\bin\EDUBox.dll.config
+D:\New folder\EDUBox\bin\EDUBox.dll
+D:\New folder\EDUBox\bin\EDUBox.pdb
+D:\New folder\EDUBox\obj\Debug\EDUBox.csproj.AssemblyReference.cache
+D:\New folder\EDUBox\obj\Debug\EDUBox.csproj.CoreCompileInputs.cache
+D:\New folder\EDUBox\obj\Debug\EDUBox.csproj.Up2Date
+D:\New folder\EDUBox\obj\Debug\EDUBox.dll
+D:\New folder\EDUBox\obj\Debug\EDUBox.pdb

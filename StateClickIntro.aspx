@@ -1,4 +1,4 @@
-﻿<%@ Page Language="C#" AutoEventWireup="true" CodeBehind="StateClickIntro.aspx.cs" Inherits="MyProject.StateClickIntro" %>
+﻿<%@ Page Language="C#" AutoEventWireup="true" CodeBehind="StateClickIntro.aspx.cs" Inherits="EDUBox.StateClickIntro" %>
 
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml">

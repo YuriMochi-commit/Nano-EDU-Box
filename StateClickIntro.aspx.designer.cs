@@ -7,7 +7,7 @@
 // </auto-generated>
 //------------------------------------------------------------------------------
 
-namespace MyProject {
+namespace EDUBox {
     
     
     public partial class StateClickIntro {

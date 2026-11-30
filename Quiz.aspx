@@ -379,7 +379,7 @@
                         <div>
                             <asp:Label ID="lblQuestionNumber" runat="server" Text=""></asp:Label>
                         </div>
-                        <asp:Panel ID="timerDisplay" runat="server" CssClass="timer">Time: 20s 
+                        <asp:Panel ID="timerDisplay" runat="server" CssClass="timer"><span id="timeText">Time: 20s</span>
                             <asp:Button ID="btnTimeout" runat="server" Text="Timeout"
                                 OnClick="Timeout_Click"
                                 UseSubmitBehavior="false"
@@ -389,6 +389,7 @@
                     <div class="quiz-area">
                         <div class="image-container">
                             <asp:Image CssClass="img" ID="quizImg" runat="server" />
+                            <asp:Literal ID="litImgCredit" runat="server"></asp:Literal>
                         </div>
 
                         <div class="question-box">
@@ -402,8 +403,7 @@
                             <div class="nextBtnContainer">
                                 <asp:Label ID="feedback" runat="server" Text="" CssClass="quiz-feedback-center"/><br />
                                 <asp:Button ID="nextBtn" runat="server" Text="Next" OnClick="next_Click" CssClass="nav-button" />
-                                 <asp:Button ID="homeBtn" runat="server" Text="Back to Home" Visible="false" 
-    CssClass="nav-button" />
+                                 <asp:Button ID="homeBtn" runat="server" Text="Back to Home" Visible="false" OnClick="homeBtn_Click" CssClass="nav-button" />
                             </div>
 
                         </div>
@@ -422,72 +422,72 @@
        
     </form>
     <script>
-        var timer = 20;
-        var countdown;
-        var timerDisplay;
-        var btnTimeout;
+        var QUESTION_SECONDS = 20;
+        var timer = QUESTION_SECONDS;
+        var countdown = null;
 
-        function disableAllButtons() {
-            var choiceBtns = document.querySelectorAll('.choice-btn');
-            choiceBtns.forEach(function (btn) {
-                btn.disabled = true;
-            });
+        function choiceButtons() {
+            return document.querySelectorAll('.choice-btn');
+        }
+
+        // A question is "open" while its answer buttons are enabled.
+        // (After answering, the server sends them back disabled.)
+        function questionIsOpen() {
+            var btns = choiceButtons();
+            return btns.length > 0 && !btns[0].disabled;
+        }
+
+        function stopTimer() {
+            clearInterval(countdown);
+            countdown = null;
         }
 
         function bindChoiceButtonEvents() {
-            var choiceBtns = document.querySelectorAll('.choice-btn');
-            choiceBtns.forEach(function (btn) {
-                btn.addEventListener('click', function () {
-                    clearInterval(countdown);
-                    setTimeout(function () {
-                        disableAllButtons();
-                    }, 150);
+            var btns = choiceButtons();
+            for (var i = 0; i < btns.length; i++) {
+                btns[i].addEventListener('click', function () {
+                    stopTimer();                       // answered: stop the clock at once
                 });
-            });
+            }
         }
 
         function startTimer() {
-            clearInterval(countdown);
-            timer = 20;
-            timerDisplay = document.getElementById('timerDisplay');
-            btnTimeout = document.getElementById('<%= btnTimeout.ClientID %>');
+            stopTimer();
+            var label = document.getElementById('timeText');
+            var btnTimeout = document.getElementById('<%= btnTimeout.ClientID %>');
+            // Final screen (no timer on the page) or question already answered: nothing to start.
+            if (!label || !btnTimeout || !questionIsOpen()) { return; }
 
-        timerDisplay.textContent = 'Time: ' + timer + 's';
+            timer = QUESTION_SECONDS;
+            label.textContent = 'Time: ' + timer + 's';
 
-        var choiceBtns = document.querySelectorAll('.choice-btn');
-        choiceBtns.forEach(function (btn) { btn.disabled = false; });
-
-        countdown = setInterval(function () {
-            timer--;
-            timerDisplay.textContent = 'Time: ' + timer + 's';
-            if (timer <= 0) {
-                clearInterval(countdown);
-                disableAllButtons();
-                btnTimeout.click();
-            }
-        }, 1000);
-    }
-
-    function initQuizScript() {
-        bindChoiceButtonEvents();
-        startTimer();
-    }
-
-    // ✅ On full page load
-    window.onload = function () {
-        initQuizScript();
-
-        // ✅ Re-run timer + events after UpdatePanel partial refresh
-        if (typeof Sys !== 'undefined' && Sys.WebForms && Sys.WebForms.PageRequestManager) {
-            Sys.WebForms.PageRequestManager.getInstance().add_endRequest(function () {
-                initQuizScript();
-            });
+            countdown = setInterval(function () {
+                timer--;
+                label.textContent = 'Time: ' + timer + 's';
+                if (timer <= 0) {
+                    stopTimer();
+                    btnTimeout.click();                // tells the server the time is up
+                }
+            }, 1000);
         }
-    };
-    function goBack() {
-        window.history.back();
-    }
-</script>
+
+        function initQuizScript() {
+            bindChoiceButtonEvents();
+            startTimer();
+        }
+
+        window.onload = function () {
+            initQuizScript();
+            // After every UpdatePanel refresh (answer / next question)
+            if (typeof Sys !== 'undefined' && Sys.WebForms && Sys.WebForms.PageRequestManager) {
+                Sys.WebForms.PageRequestManager.getInstance().add_endRequest(initQuizScript);
+            }
+        };
+
+        function goBack() {
+            window.history.back();
+        }
+    </script>
 
 </body>
 </html>

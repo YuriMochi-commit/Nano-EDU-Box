@@ -517,7 +517,7 @@
                         <%-- Use data-subject attribute and HTML-encode the subject to avoid JS quoting issues --%>
                         <div class="card" data-subject='<%# Server.HtmlEncode(Eval("Subject").ToString()) %>'
                              onclick="window.openModalAndSetData(this.getAttribute('data-subject'))">
-                            <img src='<%# Eval("Image") %>' alt="Subject Image" class="card-img" />
+                            <img src='<%# ResolveUrl(Convert.ToString(Eval("Image"))) %>' onerror=\"this.style.visibility='hidden'\" alt="Subject Image" class="card-img" />
                             <div class="card-content">
                                 <h3 class="card-title"><%# Eval("Subject") %></h3>
                                 <p class="card-text">Click to choose exam period</p>

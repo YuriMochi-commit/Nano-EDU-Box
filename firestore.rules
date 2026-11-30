@@ -1,0 +1,47 @@
+rules_version = '2';
+
+// Nano EDU Box - Firestore security rules
+// Publish with:  firebase deploy --only firestore:rules
+// (or paste into Firebase console > Firestore Database > Rules > Publish)
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // true when the signed-in user has a document  admins/{their uid}
+    function isAdmin() {
+      return request.auth != null
+          && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // Learning content: everybody can read, only admins can change.
+    match /grades/{id}            { allow read: if true; allow write: if isAdmin(); }
+    match /subjects/{id}          { allow read: if true; allow write: if isAdmin(); }
+    match /questions/{id}         { allow read: if true; allow write: if isAdmin(); }
+    match /typing/{id}            { allow read: if true; allow write: if isAdmin(); }
+    match /typingParagraphs/{id}  { allow read: if true; allow write: if isAdmin(); }
+
+    // Education information page: the public reads what an admin approved.
+    match /eduNews/{id}           { allow read: if true; allow write: if isAdmin(); }
+
+    // AI suggestions waiting for an admin to approve them: admins only.
+    match /aiDrafts/{id}          { allow read, write: if isAdmin(); }
+
+    // Quiz results: the website may add a result (with sane values), only admins may read/change/delete.
+    match /results/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['gradeId','subject','testCode','score','total','percent','createdAt'])
+                    && request.resource.data.score is int
+                    && request.resource.data.total is int
+                    && request.resource.data.total > 0
+                    && request.resource.data.total <= 50
+                    && request.resource.data.score >= 0
+                    && request.resource.data.score <= request.resource.data.total;
+      allow read, update, delete: if isAdmin();
+    }
+
+    // Who is an admin. Create  admins/{uid}  by hand in the console (see FIREBASE_SETUP.md).
+    match /admins/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;   // you can check yourself
+      allow list, write: if false;
+    }
+  }
+}

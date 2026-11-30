@@ -1,4 +1,4 @@
-﻿<%@ Page Language="C#" AutoEventWireup="true" CodeBehind="CharTyping.aspx.cs" Inherits="MyProject.CharTyping" %>
+﻿<%@ Page Language="C#" AutoEventWireup="true" CodeBehind="CharTyping.aspx.cs" Inherits="EDUBox.CharTyping" %>
 
 <!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml">
@@ -151,6 +151,8 @@
         color: #FEFFDE;
         bottom: -100px;
     }
+
+    .score-popup { position: absolute; color: #FEFFDE; font-weight: 700; font-size: 22px; pointer-events: none; }
 
     .ImagePanel {
         text-align: center;
@@ -363,250 +365,148 @@
     </form>
 
     <script type="text/javascript">
-        // Game state
-        var gameState = {
-            timer: 60,
-            score: 0,
-            errors: 0,
-            isPlaying: false,
-            timerInterval: null,
-            balloonInterval: null,
-            characters: [
-                { id: 'a', char: 'B', image: '' },
-                { id: 'c', char: 'D', image: '' },
-                { id: 'e', char: 'F', image: '' },
-                { id: 'g', char: 'H', image: '' },
-                { id: 'i', char: 'J', image: '' }
-            ],
-            activeBalloons: [],
-            speed: 1
-        };
+    (function () {
+        'use strict';
 
-        // Initialize game when page loads
-        window.onload = function () {
-            initGame();
-        };
+        var LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+        var GAME_SECONDS = 60;
+        var MAX_BALLOONS = 6;
 
-        // Initialize game
-        function initGame() {
-            // Add event listeners to buttons
-            document.getElementById('btnStart').addEventListener('click', startGame);
-            document.getElementById('btnStop').addEventListener('click', stopGame);
+        var panel = document.getElementById('gamePanel');
+        var lblTimer = document.getElementById('lblTimer1');
+        var lblScore = document.getElementById('lblScore');
+        var lblError = document.getElementById('lblError');
+        var btnStart = document.getElementById('btnStart');
+        var btnStop = document.getElementById('btnStop');
 
-            // Listen for keyboard events
-            document.addEventListener('keydown', handleKeyPress);
-        }
+        var game = { playing: false, timeLeft: GAME_SECONDS, score: 0, errors: 0, speed: 1,
+                     balloons: [], timerId: null, moveId: null, spawnId: null };
 
-        // Start the game
-        function startGame() {
-            if (gameState.isPlaying) return;
-
-            gameState.isPlaying = true;
-            gameState.timer = 60;
-            gameState.score = 0;
-            gameState.errors = 0;
-            gameState.speed = 1;
-
-            updateUI();
-
-            // Start timer
-            gameState.timerInterval = setInterval(function () {
-                gameState.timer--;
-                document.getElementById('lblTimer1').textContent = "Timer: " + gameState.timer + "s";
-
-                if (gameState.timer <= 0) {
-                    stopGame();
-                }
-            }, 1000);
-
-            // Start balloon animation
-            gameState.balloonInterval = setInterval(moveBalloons, 50);
-
-            // Generate initial balloons
-            generateBalloons();
-        }
-
-        // Stop the game
-        function stopGame() {
-            if (!gameState.isPlaying) return;
-
-            gameState.isPlaying = false;
-            clearInterval(gameState.timerInterval);
-            clearInterval(gameState.balloonInterval);
-
-            // Remove all balloons
-            gameState.activeBalloons = [];
-            var gamePanel = document.getElementById('gamePanel');
-            var balloons = gamePanel.querySelectorAll('.balloon');
-            for (var i = 0; i < balloons.length; i++) {
-                gamePanel.removeChild(balloons[i]);
-            }
-
-            // Show game over message
-            alert("Game Over!\nYour final score: " + gameState.score + "\nErrors: " + gameState.errors);
-        }
-
-        // Generate balloons with random characters
-        function generateBalloons() {
-            if (!gameState.isPlaying) return;
-
-            var gamePanel = document.getElementById('gamePanel');
-
-            // Create 5 balloons
-            for (var i = 0; i < 5; i++) {
-                var randomIndex = Math.floor(Math.random() * gameState.characters.length);
-                var randomChar = gameState.characters[randomIndex];
-
-                var balloon = document.createElement('div');
-                balloon.className = 'balloon';
-                balloon.textContent = randomChar.char;
-
-                // Calculate position
-                var leftPos = 10 + (i * 20);
-                balloon.style.left = leftPos + '%';
-
-                // Store character data for comparison
-                balloon.setAttribute('data-char', randomChar.char);
-                balloon.setAttribute('data-image', randomChar.image);
-
-                gamePanel.appendChild(balloon);
-                gameState.activeBalloons.push({
-                    element: balloon,
-                    speed: 0.5 + Math.random() * 0.5,
-                    image: randomChar.image
-                });
-            }
-        }
-
-        // Move balloons upward
-        function moveBalloons() {
-            if (!gameState.isPlaying) return;
-
-            var gamePanel = document.getElementById('gamePanel');
-            var gamePanelHeight = gamePanel.offsetHeight;
-            var firstBalloonToTop = Infinity;
-            var topBalloonImage = null;
-
-            for (var i = 0; i < gameState.activeBalloons.length; i++) {
-                var balloon = gameState.activeBalloons[i];
-                var currentBottom = parseFloat(balloon.element.style.bottom || 0);
-                var newBottom = currentBottom + balloon.speed * gameState.speed;
-
-                // Update position
-                balloon.element.style.bottom = newBottom + 'px';
-
-                // Check if balloon is at the top
-                var balloonTop = gamePanelHeight - newBottom - 100;
-                if (balloonTop < 0) {
-                    // Balloon has reached the top
-                    gamePanel.removeChild(balloon.element);
-                    gameState.activeBalloons.splice(i, 1);
-                    i--;
-
-                    // Show error if balloon wasn't popped
-                    gameState.errors++;
-                    updateUI();
-                    continue;
-                }
-
-                // Track which balloon is closest to the top
-                if (balloonTop < firstBalloonToTop) {
-                    firstBalloonToTop = balloonTop;
-                    topBalloonImage = balloon.image;
-                }
-            }
-
-            // Show image of the balloon closest to the top
-            if (topBalloonImage) {
-                document.getElementById('charImage').src = topBalloonImage;
-            }
-
-            // Increase speed over time
-            gameState.speed += 0.001;
-
-            // Generate new balloons if needed
-            if (gameState.activeBalloons.length < 3) {
-                generateBalloons();
-            }
-        }
-
-        // Handle keyboard press
-        function handleKeyPress(event) {
-            if (!gameState.isPlaying) return;
-
-            var keyPressed = String.fromCharCode(event.keyCode).toUpperCase();
-            typeCharacter(keyPressed);
-        }
-
-        // Type a character
-        function typeCharacter(char) {
-            if (!gameState.isPlaying) return;
-
-            var found = false;
-
-            for (var i = 0; i < gameState.activeBalloons.length; i++) {
-                var balloon = gameState.activeBalloons[i];
-
-                if (balloon.element.getAttribute('data-char') === char) {
-                    // Correct character
-                    found = true;
-                    gameState.score += 1;
-
-                    // Create score popup
-                    var popup = document.createElement('div');
-                    popup.className = 'score-popup';
-                    popup.textContent = '+10';
-                    popup.style.left = balloon.element.style.left;
-                    popup.style.bottom = balloon.element.style.bottom;
-                    document.getElementById('gamePanel').appendChild(popup);
-
-                    // Animate popup
-                    setTimeout(function () {
-                        popup.style.opacity = '1';
-                        popup.style.bottom = (parseFloat(balloon.element.style.bottom || 0) + 100) + 'px';
-                    }, 10);
-
-                    setTimeout(function () {
-                        popup.style.opacity = '0';
-                    }, 500);
-
-                    setTimeout(function () {
-                        if (popup.parentNode) {
-                            popup.parentNode.removeChild(popup);
-                        }
-                    }, 1500);
-
-                    // Remove the balloon
-                    balloon.element.parentNode.removeChild(balloon.element);
-                    gameState.activeBalloons.splice(i, 1);
-
-
-                    break;
-                }
-            }
-
-            if (!found) {
-                // Wrong character
-                gameState.errors++;
-                // Shake the image panel to indicate error
-                var imagePanel = document.querySelector('.ImagePanel');
-                imagePanel.style.transform = 'translateX(10px)';
-                setTimeout(function () {
-                    imagePanel.style.transform = 'translateX(-10px)';
-                    setTimeout(function () {
-                        imagePanel.style.transform = 'translateX(0)';
-                    }, 100);
-                }, 100);
-            }
-
-            updateUI();
-        }
-
-        // Update UI elements
         function updateUI() {
-            document.getElementById('lblScore').textContent = "Score: " + gameState.score;
-            document.getElementById('lblError').textContent = "Errors: " + gameState.errors;
+            lblTimer.textContent = 'Timer: ' + game.timeLeft + 's';
+            lblScore.textContent = 'Score: ' + game.score;
+            lblError.textContent = 'Errors: ' + game.errors;
         }
+
+        function clearBalloons() {
+            for (var i = 0; i < game.balloons.length; i++) {
+                if (game.balloons[i].el.parentNode) { game.balloons[i].el.parentNode.removeChild(game.balloons[i].el); }
+            }
+            game.balloons = [];
+        }
+
+        function pickLetter() {
+            // avoid showing two balloons with the same letter (the key press would be ambiguous)
+            var used = {}, i, free = [];
+            for (i = 0; i < game.balloons.length; i++) { used[game.balloons[i].ch] = true; }
+            for (i = 0; i < LETTERS.length; i++) { if (!used[LETTERS.charAt(i)]) { free.push(LETTERS.charAt(i)); } }
+            return free[Math.floor(Math.random() * free.length)];
+        }
+
+        function spawnBalloon() {
+            if (!game.playing || game.balloons.length >= MAX_BALLOONS) { return; }
+            var ch = pickLetter();
+            var el = document.createElement('div');
+            el.className = 'balloon';
+            el.textContent = ch;
+            el.style.left = (5 + Math.random() * 80) + '%';
+            el.style.bottom = '0px';
+            panel.appendChild(el);
+            game.balloons.push({ el: el, ch: ch, bottom: 0, speed: 0.6 + Math.random() * 0.6 });
+        }
+
+        function moveBalloons() {
+            if (!game.playing) { return; }
+            var h = panel.offsetHeight, i, b;
+            for (i = game.balloons.length - 1; i >= 0; i--) {
+                b = game.balloons[i];
+                b.bottom += b.speed * game.speed;
+                b.el.style.bottom = b.bottom + 'px';
+                if (b.bottom + 90 >= h) {                       // escaped through the top
+                    panel.removeChild(b.el);
+                    game.balloons.splice(i, 1);
+                    game.errors++;
+                    updateUI();
+                }
+            }
+            game.speed += 0.0005;                              // gets gradually faster
+        }
+
+        function popup(left, bottom) {
+            var p = document.createElement('div');
+            p.className = 'score-popup';
+            p.textContent = '+1';
+            p.style.left = left;
+            p.style.bottom = bottom + 'px';
+            panel.appendChild(p);
+            setTimeout(function () { if (p.parentNode) { p.parentNode.removeChild(p); } }, 700);
+        }
+
+        function shake() {
+            panel.style.transform = 'translateX(8px)';
+            setTimeout(function () { panel.style.transform = 'translateX(-8px)'; }, 70);
+            setTimeout(function () { panel.style.transform = 'translateX(0)'; }, 140);
+        }
+
+        function typeLetter(ch) {
+            var best = -1, i;
+            for (i = 0; i < game.balloons.length; i++) {          // pop the highest matching balloon
+                if (game.balloons[i].ch === ch && (best < 0 || game.balloons[i].bottom > game.balloons[best].bottom)) { best = i; }
+            }
+            if (best >= 0) {
+                var b = game.balloons[best];
+                game.score++;
+                popup(b.el.style.left, b.bottom);
+                panel.removeChild(b.el);
+                game.balloons.splice(best, 1);
+            } else {
+                game.errors++;
+                shake();
+            }
+            updateUI();
+        }
+
+        function startGame() {
+            if (game.playing) { return; }
+            game.playing = true;
+            game.timeLeft = GAME_SECONDS; game.score = 0; game.errors = 0; game.speed = 1;
+            clearBalloons();
+            updateUI();
+            btnStart.disabled = true;
+            game.timerId = setInterval(function () {
+                game.timeLeft--;
+                updateUI();
+                if (game.timeLeft <= 0) { stopGame(); }
+            }, 1000);
+            game.moveId = setInterval(moveBalloons, 30);
+            game.spawnId = setInterval(spawnBalloon, 1100);
+            spawnBalloon();
+        }
+
+        function stopGame() {
+            if (!game.playing) { return; }
+            game.playing = false;
+            clearInterval(game.timerId); clearInterval(game.moveId); clearInterval(game.spawnId);
+            clearBalloons();
+            btnStart.disabled = false;
+            updateUI();
+            // let the screen repaint before the blocking alert
+            setTimeout(function () { alert('Game Over!\nYour final score: ' + game.score + '\nErrors: ' + game.errors); }, 30);
+        }
+
+        btnStart.addEventListener('click', startGame);
+        btnStop.addEventListener('click', stopGame);
+
+        document.addEventListener('keydown', function (e) {
+            if (!game.playing || e.ctrlKey || e.altKey || e.metaKey) { return; }
+            if (!e.key || e.key.length !== 1) { return; }          // ignore Shift, Tab, arrows ...
+            var ch = e.key.toUpperCase();
+            if (LETTERS.indexOf(ch) < 0) { return; }
+            typeLetter(ch);
+        });
+
+        updateUI();
+    })();
     </script>
 </body>
 </html>

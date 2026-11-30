@@ -347,12 +347,14 @@
                             <ul class="dropdown-menu">
                                 <li><a href="index.aspx"><i class="fas fa-scroll"></i> Quiz</a></li>
                                 <li><a href="Typing.aspx"><i class="fas fa-font"></i> Typing</a></li>
-                              
+                                <li><a href="StateClickIntro.aspx"><i class="fas fa-map-location-dot"></i> Myanmar Map</a></li>
+                                <li><a href="EduNews.aspx"><i class="fas fa-newspaper"></i> Education News</a></li>
                                 <!-- Add more <li> items as needed -->
                             </ul>
                         </li>
                         <li><a href="#"><i class="fas fa-address-card"></i> About Us</a></li>
                         <li><a href="#"><i class="fas fa-envelope"></i> Contact Us</a></li>
+                        <li><a href="LoginForm.aspx"><i class="fas fa-user"></i> Admin</a></li>
                         <!--<li>
                             <asp:LinkButton ID="btnLogin" runat="server" CssClass="login-btn">
                                 <i class="fas fa-user"></i> 
@@ -373,7 +375,7 @@
                     <ItemTemplate>
                         <a href='Subject.aspx?GradeId=<%# Eval("Id") %>' style="text-decoration:none; color:inherit;">
                         <div class="card">
-                            <img src='<%# Eval("image") %>' alt="Image" class="card-img" />
+                            <img src='<%# ResolveUrl(Convert.ToString(Eval("image"))) %>' onerror=\"this.style.visibility='hidden'\" alt="Image" class="card-img" />
                             <div class="card-content">
                                 <h3 class="card-title"><%# Eval("Grade") %></h3>
                             </div>

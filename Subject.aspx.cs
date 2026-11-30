@@ -1,66 +1,51 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Data;
-using System.Data.SqlClient;
+using System.Linq;
 using System.Web;
 using System.Web.UI;
-using System.Web.UI.WebControls;
 
 namespace EDUBox
 {
     public partial class Subject : System.Web.UI.Page
     {
-        private string conStr = @"Data Source=(LocalDB)\v11.0;AttachDbFilename=D:\EDUBox\EDUBox\EDUBox\App_Data\Quiz.mdf;Integrated Security=True";
-
         protected void Page_Load(object sender, EventArgs e)
         {
             if (!IsPostBack)
             {
-                if (Request.QueryString["GradeId"] != null)
-                {
-                    int gradeId;
-                    if (int.TryParse(Request.QueryString["GradeId"], out gradeId))
-                    {
-                        // Store grade id in hidden field so client-side doesn't need inline QueryString
-                        hdnSelectedGradeId.Value = gradeId.ToString();
-
-                        BindSubjects(gradeId);
-                    }
-                    else
-                    {
-                        Response.Redirect("index.aspx");
-                    }
-                }
-                else
+                string gradeId = Request.QueryString["GradeId"];
+                if (!PageHelpers.IsSafeId(gradeId))
                 {
                     Response.Redirect("index.aspx");
+                    return;
                 }
+
+                // Store grade id in hidden field so client-side doesn't need inline QueryString
+                hdnSelectedGradeId.Value = gradeId;
+                BindSubjects(gradeId);
             }
         }
 
-        private void BindSubjects(int gradeId)
+        private void BindSubjects(string gradeId)
         {
+            string[] cols = new string[] { "Subject", "Image" };
+            string[] fields = new string[] { "name", "image" };
+            DataTable dt;
             try
             {
-                using (SqlConnection connection = new SqlConnection(conStr))
-                {
-                    string query = "SELECT Id, Subject, Image FROM Subjects WHERE GradeId = @GradeId";
-
-                    SqlCommand cmd = new SqlCommand(query, connection);
-                    cmd.Parameters.AddWithValue("@GradeId", gradeId);
-
-                    SqlDataAdapter da = new SqlDataAdapter(cmd);
-                    DataTable dt = new DataTable();
-                    da.Fill(dt);
-
-                    rptSubjects.DataSource = dt;
-                    rptSubjects.DataBind();
-                }
+                List<FbDoc> subjects = FirebaseService.Query("subjects", "gradeId", gradeId, null)
+                    .OrderBy(s => s.Int("order"))
+                    .ThenBy(s => s.Str("name"), StringComparer.CurrentCulture)
+                    .ToList();
+                dt = PageHelpers.ToTable(subjects, cols, fields);
             }
-            catch (Exception ex)
+            catch (FirebaseException ex)
             {
-                System.Diagnostics.Debug.WriteLine("Database Error in BindSubjects: " + ex.Message);
-                // Optionally show a friendly message on the page (Label) for production
+                dt = PageHelpers.ToTable(new List<FbDoc>(), cols, fields);
+                PageHelpers.ShowBanner(this, ex.Message);
             }
+            rptSubjects.DataSource = dt;
+            rptSubjects.DataBind();
         }
 
         protected void btnStartQuiz_Click(object sender, EventArgs e)
@@ -69,7 +54,7 @@ namespace EDUBox
             string subjectName = hdnSelectedSubject.Value;
             string examPeriod = rblExamPeriod.SelectedValue;
 
-            if (!string.IsNullOrEmpty(gradeId) && !string.IsNullOrEmpty(subjectName) && !string.IsNullOrEmpty(examPeriod))
+            if (PageHelpers.IsSafeId(gradeId) && !string.IsNullOrWhiteSpace(subjectName) && !string.IsNullOrEmpty(examPeriod))
             {
                 string redirectUrl = string.Format(
                     "Quiz.aspx?GradeId={0}&Subject={1}&ExamPeriod={2}",
@@ -77,14 +62,12 @@ namespace EDUBox
                     Server.UrlEncode(subjectName),
                     Server.UrlEncode(examPeriod)
                 );
-                    Response.Redirect(redirectUrl);
+                Response.Redirect(redirectUrl);
             }
             else
             {
-                System.Diagnostics.Debug.WriteLine("Redirect failed: Missing Grade, Subject, or Exam Period.");
+                PageHelpers.ShowBanner(this, "Please choose a subject and an exam period first.");
             }
         }
-       
-
     }
 }

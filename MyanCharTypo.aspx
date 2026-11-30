@@ -1,4 +1,4 @@
-﻿<%@ Page Language="C#" AutoEventWireup="true" CodeBehind="MyanCharTypo.aspx.cs" Inherits="MyProject.MyanCharTypo" %>
+﻿<%@ Page Language="C#" AutoEventWireup="true" CodeBehind="MyanCharTypo.aspx.cs" Inherits="EDUBox.MyanCharTypo" %>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -396,69 +396,20 @@
                 <asp:Literal ID="myLiteralControl" runat="server"></asp:Literal>
             </div>
             <div class="input-area">
-                <input type="text" id="typing-input" placeholder="Start typing here...">
-                <button class="btn" id="reset-btn">Reset</button>
+                <input type="text" id="typing-input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" lang="my" placeholder="Start typing here...">
+                <button type="button" class="btn" id="reset-btn">Reset</button>
+                <button type="button" class="btn" id="new-text-btn">New text</button>
             </div>
+            <label class="layout-toggle" style="display:block;margin-top:10px;color:#d4d4d4;font-size:14px;">
+                <input type="checkbox" id="layout-mode" checked />
+                Myanmar keyboard mode (type Myanmar letters with a normal English keyboard)
+            </label>
+            <div id="result" style="display:none;margin-top:15px;padding:12px 15px;border-radius:6px;background:#1e1e1e;border:1px solid #4ec9b0;color:#d4d4d4;font-size:18px;"></div>
         </div>
 
         <div class="virtual-keyboard">
             <h3 class="keyboard-title">Myanmar Virtual Keyboard</h3>
-            <!-- Keyboard rows -->
-            <div class="keyboard-row">
-                <div class="key" data-key="ဆ">ဆ</div>
-                <div class="key" data-key="တ">တ</div>
-                <div class="key" data-key="န">န</div>
-                <div class="key" data-key="မ">မ</div>
-                <div class="key" data-key="အ">အ</div>
-                <div class="key" data-key="ပ">ပ</div>
-                <div class="key" data-key="က">က</div>
-                <div class="key" data-key="င">င</div>
-                <div class="key" data-key="သ">သ</div>
-                <div class="key" data-key="စ">စ</div>
-                <div class="key" data-key="ဟ">ဟ</div>
-                <div class="key" data-key="၏">၏</div>
-            </div>
-            <div class="keyboard-row">
-                <div class="key" data-key="ေ">ေ</div>
-                <div class="key" data-key="ျ">ျ</div>
-                <div class="key" data-key="ိ">ိ</div>
-                <div class="key" data-key="်">်</div>
-                <div class="key" data-key="ါ">ါ</div>
-                <div class="key" data-key="့">့</div>
-                <div class="key" data-key="ြ">ြ</div>
-                <div class="key" data-key="ု">ု</div>
-                <div class="key" data-key="ူ">ူ</div>
-                <div class="key" data-key="း">း</div>
-                <div class="key" data-key="'">'</div>
-                <div class="key" data-key="-">-</div>
-            </div>
-            <div class="keyboard-row">
-                <div class="key" data-key="ဖ">ဖ</div>
-                <div class="key" data-key="ထ">ထ</div>
-                <div class="key" data-key="ခ">ခ</div>
-                <div class="key" data-key="လ">လ</div>
-                <div class="key" data-key="ဘ">ဘ</div>
-                <div class="key" data-key="ည">ည</div>
-                <div class="key" data-key="ာ">ာ</div>
-                <div class="key" data-key=",">,</div>
-                <div class="key" data-key=".">.</div>
-                <div class="key" data-key="/">/</div>
-                <div class="key key-wide" data-key="Shift">Shift</div>
-            </div>
-            <div class="keyboard-row">
-                <div class="key key-extra-wide" data-key="ဣ">ဣ</div>
-                <div class="key" data-key="ဤ">ဤ</div>
-                <div class="key" data-key="ဥ">ဥ</div>
-                <div class="key" data-key="ဦ">ဦ</div>
-                <div class="key" data-key="ဧ">ဧ</div>
-                <div class="key" data-key="ဩ">ဩ</div>
-                <div class="key" data-key="ဪ">ဪ</div>
-                <div class="key" data-key="၎">၎</div>
-                <div class="key" data-key="၊">၊</div>
-                <div class="key" data-key="။">။</div>
-                <div class="key key-space" data-key=" " id="space-key">Space</div>
-                <div class="key key-wide" data-key="Backspace">←</div>
-            </div>
+            <div id="keyboard"></div>
         </div>
 
         <div class="stats">
@@ -476,290 +427,146 @@
         <p>4. Correct characters will turn green, incorrect characters will turn red</p>
     </div>
 
-    <footer>
-        <p>Designed for VS Code 2013 support with ASP.NET Web Forms compatibility</p>
-    </footer>
      </center>
+    <script src="Scripts/myanmar-layout.js"></script>
+    <script src="Scripts/typing-core.js"></script>
     <script>
-        var shiftRequiredMap = {
-            // Symbols to Numbers
-            '!': '1',
-            '@': '2',
-            '#': '3',
-            '$': '4',
-            '%': '5',
-            '^': '6',
-            '&': '7',
-            '*': '8',
-            '(': '9',
-            ')': '0',
-            '_': '-',
-            '+': '=',
+    (function () {
+        'use strict';
 
-            // Shifted Myanmar Characters to Unshifted
-            'ဈ': 'q',
-            'ဝ': 'w',
-            'ဣ': 'e',
-            '၎င်း': 'r',
-            'ဤ': 't',
-            '၌': 'y',
-            'ဥ': 'u',
-            '၍': 'i',
-            'ဿ': 'o',
-            'ဏ': 'p',
-            '{': '[',
-            '}': ']',
-            '|': '\\',
-            'ဗ': 'a',
-            'ှ': 's',
-            'ီ': 'd',
-            '္': 'f',
-            'ွ': 'g',
-            'ံ': 'h',
-            'ဲ': 'j',
-            'ဒ': 'k',
-            'ဓ': 'l',
-            'ဂ': ';',
-            '"': "'",
-            'ဇ': 'z',
-            'ဌ': 'x',
-            'ဃ': 'c',
-            'ဠ': 'v',
-            'ယ': 'b',
-            'ဉ': 'n',
-            'ဦ': 'm',
-            '၊': ',',
-            '။': '.',
-            '?': '/',
-            'ွ': 'ြ',
-            'ဲ': 'ေ',
-            'ီ': 'ိ',
-            'ူ': 'ု',
-            'း': '့',
-            '်': '်'
-        };
+        var TIME_LIMIT = 120;                         // seconds
+        var LAYOUT = window.MYANMAR_LAYOUT;
+        var display = document.getElementById('text-display');
+        var input = document.getElementById('typing-input');
+        var resetBtn = document.getElementById('reset-btn');
+        var newTextBtn = document.getElementById('new-text-btn');
+        var layoutBox = document.getElementById('layout-mode');
+        var resultBox = document.getElementById('result');
+        var wpmEl = document.getElementById('wpm');
+        var accEl = document.getElementById('accuracy');
+        var timeEl = document.getElementById('time');
 
-        function initializeText() {
-            var textDisplay = document.getElementById('text-display');
-            var originalText = textDisplay.innerText;
-            textDisplay.innerHTML = '<span class="highlight">' + originalText[0] + '</span>' + originalText.substring(1);
-            highlightKey(originalText[0]);
+        // Text from the server, whitespace tidied so the user is never asked to type a stray newline
+        var target = (display.textContent || '').replace(/\s+/g, ' ').replace(/^ | $/g, '');
+        var tracker = new TypingCore.CharTracker(target);
+        var startedAt = 0, tickId = null, finished = false;
+
+        var keyboard = TypingCore.renderKeyboard(document.getElementById('keyboard'), LAYOUT, {
+            onChar: function (ch) { insertAtCaret(ch); },
+            onBackspace: function () { input.value = input.value.slice(0, -1); onInput(); input.focus(); }
+        });
+
+        function elapsedMs() { return startedAt ? Date.now() - startedAt : 0; }
+
+        function insertAtCaret(ch) {
+            if (finished) { return; }
+            var v = input.value, s = input.selectionStart, e = input.selectionEnd;
+            if (typeof s !== 'number') { s = e = v.length; }
+            input.value = v.slice(0, s) + ch + v.slice(e);
+            try { input.setSelectionRange(s + ch.length, s + ch.length); } catch (x) { }
+            onInput();
+            input.focus();
         }
 
-        function highlightKey(char) {
-            var keys = document.querySelectorAll('.key');
-            for (var i = 0; i < keys.length; i++) {
-                keys[i].classList.remove('key-highlight');
-                // restore original label if changed
-                if (keys[i].hasAttribute('data-original')) {
-                    keys[i].textContent = keys[i].getAttribute('data-original');
-                }
+        function render(typed) {
+            var frag = document.createDocumentFragment(), i, span, cls;
+            for (i = 0; i < target.length; i++) {
+                span = document.createElement('span');
+                span.textContent = target.charAt(i);
+                if (i < typed.length) { cls = typed.charAt(i) === target.charAt(i) ? 'correct' : 'incorrect'; }
+                else if (i === typed.length) { cls = 'highlight'; }
+                else { cls = ''; }
+                if (cls) { span.className = cls; }
+                frag.appendChild(span);
             }
-
-            var shiftKey = document.querySelector('.key[data-key="Shift"]');
-            var baseChar = shiftRequiredMap[char] || char;
-
-            for (var i = 0; i < keys.length; i++) {
-                if (keys[i].getAttribute('data-key') === baseChar) {
-                    keys[i].classList.add('key-highlight');
-
-                    if (shiftRequiredMap[char]) {
-                        shiftKey.classList.add('key-highlight');
-                        window.shiftActive = true;
-                        if (!keys[i].hasAttribute('data-original')) {
-                            keys[i].setAttribute('data-original', keys[i].textContent);
-                        }
-                        keys[i].textContent = char; // show shifted char
-                    } else {
-                        shiftKey.classList.remove('key-highlight');
-                        window.shiftActive = false;
-                    }
-                    break;
-                }
-            }
-
-            if (char === ' ') document.getElementById('space-key').classList.add('key-highlight');
+            display.innerHTML = '';
+            display.appendChild(frag);
         }
+
+        function updateStats(snap) {
+            var ms = elapsedMs();
+            wpmEl.textContent = TypingCore.calcWpm(snap.correctInPlace, ms);
+            accEl.textContent = snap.accuracy + '%';
+            timeEl.textContent = TypingCore.formatClock(startedAt ? TIME_LIMIT - ms / 1000 : TIME_LIMIT);
+        }
+
+        function tick() {
+            var left = TIME_LIMIT - elapsedMs() / 1000;
+            if (left <= 0) { finish(false); return; }
+            updateStats(tracker.snapshot());
+        }
+
+        function finish(completed) {
+            if (finished) { return; }
+            finished = true;
+            clearInterval(tickId);
+            input.disabled = true;
+            keyboard.clearHighlight();
+            var snap = tracker.snapshot(), ms = Math.min(elapsedMs(), TIME_LIMIT * 1000);
+            timeEl.textContent = TypingCore.formatClock(TIME_LIMIT - ms / 1000);
+            wpmEl.textContent = TypingCore.calcWpm(snap.correctInPlace, ms);
+            accEl.textContent = snap.accuracy + '%';
+            resultBox.style.display = 'block';
+            resultBox.innerHTML = '<b>' + (completed ? 'Congratulations! You completed the text.' : "Time is up!") + '</b><br/>' +
+                'WPM: ' + TypingCore.calcWpm(snap.correctInPlace, ms) + ' &nbsp; Accuracy: ' + snap.accuracy + '% &nbsp; ' +
+                'Characters: ' + snap.correctInPlace + ' / ' + target.length;
+        }
+
+        function onInput() {
+            if (finished) { return; }
+            var v = input.value;
+            if (v.length > target.length) { v = input.value = v.slice(0, target.length); }   // nothing to type past the end
+            if (!startedAt && v.length > 0) {
+                startedAt = Date.now();
+                tickId = setInterval(tick, 250);
+            }
+            var snap = tracker.update(v);
+            render(v);
+            keyboard.highlight(snap.done ? '' : target.charAt(v.length));
+            updateStats(snap);
+            if (snap.done) { finish(true); }
+        }
+
+        function reset() {
+            clearInterval(tickId);
+            startedAt = 0; finished = false;
+            tracker.reset();
+            input.disabled = false; input.value = '';
+            resultBox.style.display = 'none';
+            keyboard.resetShift();
+            render('');
+            keyboard.highlight(target.charAt(0));
+            wpmEl.textContent = '0'; accEl.textContent = '100%'; timeEl.textContent = TypingCore.formatClock(TIME_LIMIT);
+            input.focus();
+        }
+
+        input.addEventListener('input', onInput);
+
+        // Type Myanmar letters on an ordinary English keyboard.
+        // Only when the OS keyboard is producing plain ASCII; if the user already has
+        // a Myanmar keyboard switched on the browser gives us Myanmar characters and we leave it alone.
+        input.addEventListener('keydown', function (e) {
+            if (!layoutBox.checked || finished || e.isComposing || e.keyCode === 229) { return; }
+            if (!e.key || e.key.length !== 1 || e.key.charCodeAt(0) > 127 || e.key === ' ') { return; }
+            var ch = TypingCore.charFromKeyEvent(e, LAYOUT);
+            if (ch === null) { return; }
+            e.preventDefault();
+            insertAtCaret(ch);
+        });
+        input.addEventListener('paste', function (e) { e.preventDefault(); });
+
+        resetBtn.addEventListener('click', reset);
+        newTextBtn.addEventListener('click', function () { window.location.reload(); });
 
         document.addEventListener('DOMContentLoaded', function () {
-            var typingInput = document.getElementById('typing-input');
-            var textDisplay = document.getElementById('text-display');
-            var resetBtn = document.getElementById('reset-btn');
-            var keys = document.querySelectorAll('.key');
-            var spaceKey = document.getElementById('space-key');
-            var wpmElement = document.getElementById('wpm');
-            var accuracyElement = document.getElementById('accuracy');
-            var timeElement = document.getElementById('time');
-
-            window.originalText = textDisplay.innerText;
-            window.startTime = null;
-            window.timerInterval = null;
-            window.totalKeystrokes = 0;
-            window.incorrectKeystrokes = 0;
-            window.shiftActive = false;
-
-            initializeText();
-            typingInput.focus();
-
-            var shiftMap = {
-                // Row 1: Numbers and Symbols
-                '1': '!',
-                '2': '@',
-                '3': '#',
-                '4': '$', // Note: Pyidaungsu layout shows %, but a common alternative is $, so I've included both. The image you sent shows '%' on the unshifted key, which is unusual for a US keyboard base, but I'll stick to what the keyboard image shows. Let's correct this. The image shows '%' on the unshifted key. Let's assume the user wants that specific layout.
-                '5': '%',
-                '6': '^',
-                '7': '&',
-                '8': '*',
-                '9': '(',
-                '0': ')',
-                '-': '_',
-                '=': '+',
-
-                // Row 2: QWERTY
-                'q': 'ဆ',
-                'w': 'တ',
-                'e': 'န',
-                'r': 'မ',
-                't': 'အ',
-                'y': 'ပ',
-                'u': 'က',
-                'i': 'င',
-                'o': 'သ',
-                'p': 'စ',
-                '[': '{',
-                ']': '}',
-                '\\': '|',
-
-                // Row 3: ASDF
-                'a': '‌ေ',
-                's': 'ျ',
-                'd': 'ိ',
-                'f': '်',
-                'g': 'ါ',
-                'h': '့',
-                'j': 'ြ',
-                'k': 'ု',
-                'l': 'ူ',
-                ';': ':',
-                "'": '"',
-
-                // Row 4: ZXCV
-                'z': 'ဖ',
-                'x': 'ထ',
-                'c': 'ခ',
-                'v': 'ဠ',
-                'b': 'ဘ',
-                'n': 'ည',
-                'm': 'ာ',
-                ',': '<',
-                '.': '>',
-                '/': '?',
-
-                // Other specific keys from the image
-                'ါ': 'ွ',
-                'ေ': 'ဲ',
-                'ိ': 'ီ',
-                'ု': 'ူ',
-                '့': 'း',
-                'ြ': 'ွ', // A common behavior on some keyboards
-                '်': '်',
-            };
-
-            // Keyboard clicks
-            for (var i = 0; i < keys.length; i++) {
-                keys[i].addEventListener('click', function () {
-                    var keyValue = this.getAttribute('data-key');
-                    if (keyValue === 'Shift') {
-                        window.shiftActive = !window.shiftActive;
-                        this.classList.toggle('key-highlight', window.shiftActive);
-                        return;
-                    } else if (keyValue === 'Backspace') {
-                        typingInput.value = typingInput.value.slice(0, -1);
-                    } else {
-                        var charToAdd = keyValue;
-                        if (window.shiftActive && shiftMap[keyValue]) {
-                            charToAdd = shiftMap[keyValue];
-                            window.shiftActive = false;
-                            document.querySelector('.key[data-key="Shift"]').classList.remove('key-highlight');
-                        }
-                        typingInput.value += charToAdd;
-                    }
-                    var event = document.createEvent('Event');
-                    event.initEvent('input', true, true);
-                    typingInput.dispatchEvent(event);
-                    typingInput.focus();
-                });
-            }
-
-            spaceKey.addEventListener('click', function () {
-                typingInput.value += ' ';
-                var event = document.createEvent('Event');
-                event.initEvent('input', true, true);
-                typingInput.dispatchEvent(event);
-                typingInput.focus();
-            });
-
-            resetBtn.addEventListener('click', function () {
-                typingInput.value = '';
-                window.totalKeystrokes = 0;
-                window.incorrectKeystrokes = 0;
-                wpmElement.textContent = '0';
-                accuracyElement.textContent = '100%';
-                timeElement.textContent = '02:00';
-                if (window.timerInterval) { clearInterval(window.timerInterval); window.timerInterval = null; }
-                window.startTime = null;
-                window.shiftActive = false;
-                document.querySelector('.key[data-key="Shift"]').classList.remove('key-highlight');
-                initializeText();
-                typingInput.focus();
-            });
-
-            typingInput.addEventListener('input', function () {
-                if (!window.startTime) {
-                    window.startTime = new Date();
-                    window.timerInterval = setInterval(updateTimer, 1000);
-                }
-
-                var inputText = typingInput.value;
-                var originalArray = window.originalText.split('');
-                window.totalKeystrokes++;
-                if (inputText !== window.originalText.substring(0, inputText.length)) window.incorrectKeystrokes++;
-
-                var newHtml = '';
-                for (var i = 0; i < originalArray.length; i++) {
-                    if (i < inputText.length) {
-                        newHtml += originalArray[i] === inputText[i] ? '<span class="correct">' + originalArray[i] + '</span>' : '<span class="incorrect">' + originalArray[i] + '</span>';
-                    } else if (i === inputText.length) {
-                        newHtml += '<span class="highlight">' + originalArray[i] + '</span>';
-                        highlightKey(originalArray[i]);
-                    } else newHtml += originalArray[i];
-                }
-                textDisplay.innerHTML = newHtml;
-
-                var elapsedTime = (new Date() - window.startTime) / 60000;
-                var wordsTyped = inputText.trim().length / 5;
-                var wpm = Math.round(wordsTyped / elapsedTime);
-                wpmElement.textContent = isFinite(wpm) ? wpm : '0';
-                var accuracy = Math.round(((window.totalKeystrokes - window.incorrectKeystrokes) / window.totalKeystrokes) * 100);
-                accuracyElement.textContent = isNaN(accuracy) ? '100%' : accuracy + '%';
-
-                if (inputText === window.originalText) setTimeout(function () { alert('Congratulations! You completed the text.'); resetBtn.click(); }, 500);
-            });
-
-            function updateTimer() {
-                if (!window.startTime) return;
-                var elapsed = Math.floor((new Date() - window.startTime) / 1000);
-                var remaining = 120 - elapsed;
-                if (remaining <= 0) { clearInterval(window.timerInterval); timeElement.textContent = '00:00'; alert('Time is up!'); return; }
-                var minutes = Math.floor(remaining / 60);
-                var seconds = remaining % 60;
-                timeElement.textContent = (minutes < 10 ? '0' : '') + minutes + ':' + (seconds < 10 ? '0' : '') + seconds;
-            }
+            if (!target) { display.textContent = 'No paragraph found. Ask your teacher to add one in the Admin page.'; input.disabled = true; return; }
+            reset();
         });
-        function goBack() {
-            window.history.back();
-        }
+    })();
+
+    function goBack() {
+        window.history.back();
+    }
     </script>
 
 </body>

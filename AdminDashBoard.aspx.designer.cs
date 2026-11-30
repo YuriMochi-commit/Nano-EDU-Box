@@ -272,5 +272,11 @@ namespace EDUBox {
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.GridView gvSubjects;
+
+        /// <summary>btnSeed control.</summary>
+        protected global::System.Web.UI.WebControls.Button btnSeed;
+
+        /// <summary>lblSeedMsg control.</summary>
+        protected global::System.Web.UI.WebControls.Label lblSeedMsg;
     }
 }

@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Web.UI;
 
-namespace MyProject
+namespace EDUBox
 {
     public partial class StateClick : System.Web.UI.Page
     {
@@ -25,19 +25,37 @@ namespace MyProject
 };
 
 
+        private const int GameSeconds = 30;
+
+        // State lives in ViewState (per page instance) instead of Session:
+        //  - Session["Score"] used to be shared with the quiz page,
+        //  - Session["TimeLeft"] was null after the session expired -> NullReferenceException on the next timer tick.
+        private int Score
+        {
+            get { return (int)(ViewState["Score"] ?? 0); }
+            set { ViewState["Score"] = value; }
+        }
+
+        private int TimeLeft
+        {
+            get { return (int)(ViewState["TimeLeft"] ?? 0); }
+            set { ViewState["TimeLeft"] = value; }
+        }
+
+        private bool Finished
+        {
+            get { return (bool)(ViewState["Finished"] ?? false); }
+            set { ViewState["Finished"] = value; }
+        }
+
         protected void Page_Load(object sender, EventArgs e)
         {
             if (!IsPostBack)
             {
-                Session["Score"] = 0;
-                Session["TimeLeft"] = 30;
-                lblScore.Text = "0";
-                lblTimer.Text = "20";
-                SetRandomTarget();
-
+                ResetGame();
             }
-
         }
+
         protected override void Render(HtmlTextWriter writer)
         {
             foreach (string region in Regions)
@@ -47,67 +65,75 @@ namespace MyProject
             base.Render(writer);
         }
 
-
-        // Timer tick every second
-        protected void Timer1_Tick(object sender, EventArgs e)
+        private void ResetGame()
         {
-            int timeLeft = (int)Session["TimeLeft"];
-            timeLeft--;
-            Session["TimeLeft"] = timeLeft;
-            lblTimer.Text = timeLeft.ToString();
-
-            if (timeLeft <= 0)
-            {
-                Timer1.Enabled = false;
-                pnlFinish.Visible = true;
-                lblFinalScore.Text = Session["Score"].ToString();
-                lblGrade.Text = GetGrade((int)Session["Score"]);
-            }
-        }
-
-        // Handle image map click postback
-        protected void lnkRegionPostback_Click(object sender, EventArgs e)
-        {
-            string clickedRegion = Request["__EVENTARGUMENT"];
-            lblClicked.Text = clickedRegion;
-
-            string target = lblTargetRegion.Text;
-
-            if (clickedRegion == target)
-            {
-                int score = (int)Session["Score"] + 1;
-                Session["Score"] = score;
-                lblScore.Text = score.ToString();
-                SetRandomTarget();
-            }
-            else
-            {
-                int score = (int)Session["Score"] - 1;
-                Session["Score"] = score;
-                lblScore.Text = score.ToString();
-                SetRandomTarget();
-            }
-        }
-
-        // Retry button
-        protected void btnRetry_Click(object sender, EventArgs e)
-        {
-            Session["Score"] = 0;
-            Session["TimeLeft"] = 30;
+            Score = 0;
+            TimeLeft = GameSeconds;
+            Finished = false;
             lblScore.Text = "0";
-            lblTimer.Text = "20";
+            lblTimer.Text = GameSeconds.ToString();   // used to say 20 while the real limit was 30
             lblClicked.Text = "None";
             pnlFinish.Visible = false;
             Timer1.Enabled = true;
             SetRandomTarget();
         }
 
-        // Set a new random target region
+        // Timer tick every second
+        protected void Timer1_Tick(object sender, EventArgs e)
+        {
+            if (Finished) { Timer1.Enabled = false; return; }
+
+            int timeLeft = TimeLeft - 1;
+            TimeLeft = timeLeft;
+            lblTimer.Text = Math.Max(timeLeft, 0).ToString();
+
+            if (timeLeft <= 0)
+            {
+                Finished = true;
+                Timer1.Enabled = false;
+                pnlFinish.Visible = true;
+                lblFinalScore.Text = Score.ToString();
+                lblGrade.Text = GetGrade(Score);
+            }
+        }
+
+        // Handle image map click postback
+        protected void lnkRegionPostback_Click(object sender, EventArgs e)
+        {
+            if (Finished) return;                       // clicks after the time is up don't count
+
+            string clickedRegion = Request["__EVENTARGUMENT"];
+            lblClicked.Text = Server.HtmlEncode(clickedRegion ?? "");
+
+            if (clickedRegion == lblTargetRegion.Text)
+            {
+                Score = Score + 1;
+            }
+            else
+            {
+                Score = Math.Max(0, Score - 1);         // a wrong click costs a point, but never below zero
+            }
+            lblScore.Text = Score.ToString();
+            SetRandomTarget();
+        }
+
+        // Retry button
+        protected void btnRetry_Click(object sender, EventArgs e)
+        {
+            ResetGame();
+        }
+
+        // Set a new random target region (never the same one twice in a row)
         private void SetRandomTarget()
         {
-            Random rnd = new Random();
-            int index = rnd.Next(Regions.Length);
-            lblTargetRegion.Text = Regions[index];
+            string previous = lblTargetRegion.Text;
+            string next;
+            do
+            {
+                next = Regions[PageHelpers.NextInt(Regions.Length)];
+            }
+            while (next == previous && Regions.Length > 1);
+            lblTargetRegion.Text = next;
         }
 
         // Simple grade logic

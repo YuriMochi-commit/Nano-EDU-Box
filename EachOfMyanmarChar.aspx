@@ -1,4 +1,4 @@
-﻿<%@ Page Language="C#" AutoEventWireup="true" CodeBehind="EachOfMyanmarChar.aspx.cs" Inherits="MyProject.EachOfMyanmarChar" %>
+﻿<%@ Page Language="C#" AutoEventWireup="true" CodeBehind="EachOfMyanmarChar.aspx.cs" Inherits="EDUBox.EachOfMyanmarChar" %>
 
 <!DOCTYPE html>
 <html lang="en">
@@ -356,7 +356,7 @@ nav ul li a:hover {
                 <div class="header-label">Errors</div>
                 <div class="header-value">0</div>
             </div>
-            <button class="btn">Start</button>
+            <button type="button" class="btn">Start</button>
           
         </div>
         
@@ -454,201 +454,161 @@ nav ul li a:hover {
         </div>
     </div>
     </center>
+    <script src="Scripts/myanmar-layout.js"></script>
+    <script src="Scripts/typing-core.js"></script>
     <script>
-        document.addEventListener('DOMContentLoaded', function () {
-            var gamePanel = document.getElementById('gamePanel');
-            var keys = document.querySelectorAll('.key');
-            var startBtn = document.querySelector('.btn');
-            var timerValue = document.querySelector('.header-item:nth-child(1) .header-value');
-            var scoreValue = document.querySelector('.header-item:nth-child(2) .header-value');
-            var errorValue = document.querySelector('.header-item:nth-child(3) .header-value');
+    (function () {
+        'use strict';
 
-            var gameActive = false;
-            var timer;
-            var timeLeft = 60;
-            var score = 0;
-            var errors = 0;
-            var currentCharacters = [];
+        var LAYOUT = window.MYANMAR_LAYOUT;
+        var GAME_SECONDS = 60;
+        // the characters that fall: only the un-shifted keys, so no Shift is needed
+        var CHARS = 'ဆတနမအပကငသစဟဖထခလဘည၁၂၃၄၅၆၇၈၉၀';
 
-            // Initialize game
-            function initGame() {
-                gameActive = true;
-                timeLeft = 60;
-                score = 0;
-                errors = 0;
+        var gamePanel = document.getElementById('gamePanel');
+        var keys = document.querySelectorAll('.key');
+        var startBtn = document.querySelector('.header .btn');
+        var timerValue = document.querySelector('.header-item:nth-child(1) .header-value');
+        var scoreValue = document.querySelector('.header-item:nth-child(2) .header-value');
+        var errorValue = document.querySelector('.header-item:nth-child(3) .header-value');
 
-                timerValue.textContent = timeLeft;
-                scoreValue.textContent = score;
-                errorValue.textContent = errors;
+        var active = false, timerId = null, spawnId = null;
+        var timeLeft = GAME_SECONDS, score = 0, errors = 0;
+        var falling = [];                         // [{ el, ch }]
+        var keyEls = {};                          // layout key -> [elements]
 
-                // Clear any existing characters
-                currentCharacters = [];
-                gamePanel.innerHTML = '';
-
-                // Start the timer
-                timer = setInterval(function () {
-                    timeLeft--;
-                    timerValue.textContent = timeLeft;
-
-                    if (timeLeft <= 0) {
-                        endGame();
-                    }
-                }, 1000);
-
-                // Start generating characters
-                generateCharacter();
+        // Label the on-screen keys from the real layout (the old page showed Latin digits and punctuation)
+        for (var i = 0; i < keys.length; i++) {
+            var dk = (keys[i].getAttribute('data-key') || '').replace(/\\\\/g, '\\');
+            if (LAYOUT[dk]) {
+                keys[i].textContent = LAYOUT[dk][0];
+                (keyEls[dk] = keyEls[dk] || []).push(keys[i]);
             }
+        }
 
-            // Generate a random character
-            function generateCharacter() {
-                if (!gameActive) return;
+        function render() {
+            timerValue.textContent = timeLeft;
+            scoreValue.textContent = score;
+            errorValue.textContent = errors;
+        }
 
-                var characters = 'ဆတနမအပကငသစဟဖထခလဘည၁၂၃၄၅၆၇၈၉၀';
-                var randomChar = characters.charAt(Math.floor(Math.random() * characters.length));
-
-                var charElement = document.createElement('div');
-                charElement.className = 'falling-character';
-                charElement.textContent = randomChar;
-                charElement.style.left = Math.random() * (gamePanel.offsetWidth - 40) + "px";
-                charElement.style.animationDuration = (Math.random() * 3 + 2) + "s";
-                charElement.setAttribute("data-char", randomChar);
-
-                gamePanel.appendChild(charElement);
-                currentCharacters.push({
-                    element: charElement,
-                    char: randomChar,
-                    position: 0
-                });
-
-                // Remove the character when animation completes
-                charElement.addEventListener('animationend', function () {
-                    if (gameActive) {
-                        errors++;
-                        errorValue.textContent = errors;
-                        charElement.parentNode.removeChild(charElement);
-
-                        currentCharacters = currentCharacters.filter(function (c) {
-                            return c.element !== charElement;
-                        });
-                    }
-                });
-
-                // Schedule next character
-                var nextTime = Math.random() * 1500 + 500;
-                setTimeout(generateCharacter, nextTime);
+        function flash(layoutKey) {
+            var list = keyEls[layoutKey] || [], j;
+            for (j = 0; j < list.length; j++) {
+                (function (el) {
+                    el.classList.add('key-pressed');
+                    setTimeout(function () { el.classList.remove('key-pressed'); }, 200);
+                })(list[j]);
             }
+        }
 
-            // End the game
-            function endGame() {
-                gameActive = false;
-                clearInterval(timer);
+        function removeFalling(item) {
+            if (item.el.parentNode) { item.el.parentNode.removeChild(item.el); }
+            var idx = falling.indexOf(item);
+            if (idx >= 0) { falling.splice(idx, 1); }
+        }
 
-                // Remove all falling characters
-                currentCharacters.forEach(function (c) {
-                    if (c.element && c.element.parentNode) {
-                        c.element.parentNode.removeChild(c.element);
-                    }
-                });
-                currentCharacters = [];
-
-                alert("Game Over!\nYour Score: " + score + "\nErrors: " + errors);
-            }
-
-            // Handle keyboard events
-            document.addEventListener('keydown', function (e) {
-                if (!gameActive) return;
-
-                var key = e.key.toLowerCase();
-                var found = false;
-
-                // Highlight the pressed key
-                var keyElement = document.querySelector('.key[data-key="' + key + '"]');
-                if (keyElement) {
-                    keyElement.classList.add('key-pressed');
-
-                    setTimeout(function () {
-                        keyElement.classList.remove('key-pressed');
-                    }, 200);
-                }
-
-                // Check if pressed key matches
-                currentCharacters.forEach(function (character) {
-                    if (character.char.toLowerCase() === key) {
-                        if (character.element && character.element.parentNode) {
-                            character.element.parentNode.removeChild(character.element);
-                        }
-                        currentCharacters = currentCharacters.filter(function (c) {
-                            return c !== character;
-                        });
-                        score++;
-                        scoreValue.textContent = score;
-                        found = true;
-                    }
-                });
-
-                if (!found && key.length === 1) {
-                    errors++;
-                    errorValue.textContent = errors;
-                }
+        function spawn() {
+            if (!active) { return; }
+            var ch = CHARS.charAt(Math.floor(Math.random() * CHARS.length));
+            var el = document.createElement('div');
+            el.className = 'falling-character';
+            el.textContent = ch;
+            el.style.left = Math.max(0, Math.random() * (gamePanel.offsetWidth - 40)) + 'px';
+            el.style.animationDuration = (Math.random() * 3 + 3) + 's';
+            gamePanel.appendChild(el);
+            var item = { el: el, ch: ch };
+            falling.push(item);
+            el.addEventListener('animationend', function () {
+                if (!active || falling.indexOf(item) < 0) { return; }
+                removeFalling(item);          // reached the bottom: a miss
+                errors++;
+                render();
             });
+            spawnId = setTimeout(spawn, Math.random() * 1200 + 600);   // only ONE chain, tracked so it can be cancelled
+        }
 
-            // Start/stop button
-            startBtn.addEventListener('click', function () {
-                if (gameActive) {
-                    endGame();
-                    this.textContent = 'Start';
-                } else {
-                    initGame();
-                    this.textContent = 'Stop';
+        function handleChar(ch) {
+            // the character lowest on screen wins if several match
+            var best = null, j, top;
+            for (j = 0; j < falling.length; j++) {
+                if (falling[j].ch === ch) {
+                    top = falling[j].el.offsetTop;
+                    if (!best || top > best.top) { best = { item: falling[j], top: top }; }
                 }
-            });
-
-            // Virtual keyboard feedback
-            for (var i = 0; i < keys.length; i++) {
-                (function (key) {
-                    key.addEventListener('mousedown', function () {
-                        this.classList.add('key-pressed');
-
-                        if (gameActive) {
-                            var keyChar = this.getAttribute("data-key");
-                            var found = false;
-
-                            currentCharacters.forEach(function (character) {
-                                if (character.char.toLowerCase() === keyChar) {
-                                    if (character.element && character.element.parentNode) {
-                                        character.element.parentNode.removeChild(character.element);
-                                    }
-                                    currentCharacters = currentCharacters.filter(function (c) {
-                                        return c !== character;
-                                    });
-                                    score++;
-                                    scoreValue.textContent = score;
-                                    found = true;
-                                }
-                            });
-
-                            if (!found && keyChar.length === 1) {
-                                errors++;
-                                errorValue.textContent = errors;
-                            }
-                        }
-                    });
-
-                    key.addEventListener('mouseup', function () {
-                        this.classList.remove('key-pressed');
-                    });
-
-                    key.addEventListener('mouseleave', function () {
-                        this.classList.remove('key-pressed');
-                    });
-                })(keys[i]);
             }
+            if (best) { removeFalling(best.item); score++; }
+            else { errors++; }
+            render();
+        }
+
+        function startGame() {
+            if (active) { return; }
+            active = true;
+            timeLeft = GAME_SECONDS; score = 0; errors = 0;
+            falling = [];
+            gamePanel.innerHTML = '';
+            render();
+            startBtn.textContent = 'Stop';
+            timerId = setInterval(function () {
+                timeLeft--;
+                render();
+                if (timeLeft <= 0) { endGame(); }
+            }, 1000);
+            spawn();
+        }
+
+        function endGame() {
+            if (!active) { return; }
+            active = false;
+            clearInterval(timerId);
+            clearTimeout(spawnId);
+            falling = [];
+            gamePanel.innerHTML = '';
+            startBtn.textContent = 'Start';
+            setTimeout(function () { alert('Game Over!\nYour Score: ' + score + '\nErrors: ' + errors); }, 30);
+        }
+
+        // Physical keyboard.  Works with an English keyboard (mapped through the Myanmar layout)
+        // and also with a real Myanmar keyboard (the browser then already gives us the Myanmar character).
+        document.addEventListener('keydown', function (e) {
+            if (!active || e.ctrlKey || e.altKey || e.metaKey) { return; }
+            var ch = null, layoutKey = null;
+            if (e.key && e.key.length === 1 && e.key.charCodeAt(0) > 127) {
+                ch = e.key;
+                var hit = TypingCore.findKeyForChar(ch, LAYOUT);
+                layoutKey = hit ? hit.key : null;
+            } else {
+                ch = TypingCore.charFromKeyEvent({ code: e.code, shiftKey: false }, LAYOUT);
+                layoutKey = TypingCore.CODE_TO_KEY[e.code] || null;
+            }
+            if (ch === null || ch === undefined) { return; }       // Shift, Tab, F-keys, arrows ...
+            if (layoutKey) { flash(layoutKey); }
+            handleChar(ch);
         });
 
-        function goBack() {
-            window.history.back();
+        startBtn.addEventListener('click', function () { if (active) { endGame(); } else { startGame(); } });
+
+        // Clicking the on-screen keyboard
+        for (var k = 0; k < keys.length; k++) {
+            (function (el) {
+                var dk = (el.getAttribute('data-key') || '').replace(/\\\\/g, '\\');
+                el.addEventListener('mousedown', function () {
+                    el.classList.add('key-pressed');
+                    if (active && LAYOUT[dk]) { handleChar(LAYOUT[dk][0]); }
+                });
+                el.addEventListener('mouseup', function () { el.classList.remove('key-pressed'); });
+                el.addEventListener('mouseleave', function () { el.classList.remove('key-pressed'); });
+            })(keys[k]);
         }
-</script>
+
+        render();
+    })();
+
+    function goBack() {
+        window.history.back();
+    }
+    </script>
 
 </body>
 </html>
