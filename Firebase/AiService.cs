@@ -86,8 +86,34 @@ namespace EDUBox
         /// <summary>Tiny request used by the "Test AI connection" button.</summary>
         public static string TestGemini()
         {
-            string t = Generate("Reply with the single word OK.", false, false, 0.0, null);
+            string t = Generate("Reply with the single word OK.", false, false, 0.0, null, 40000);
             return t.Length > 60 ? t.Substring(0, 60) : t;
+        }
+
+        /// <summary>
+        /// Names of the "flash" models this key may use (quick request, used by the test button to
+        /// show whether Google can be reached and which model names are valid).
+        /// </summary>
+        public static List<string> ListFlashModels()
+        {
+            string resp = Http("GET", "https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", null, ApiKey, 20000);
+            Dictionary<string, object> root = AsDict(Json().DeserializeObject(resp));
+            List<string> names = new List<string>();
+            foreach (object m in AsList(Get(root, "models")))
+            {
+                Dictionary<string, object> d = AsDict(m);
+                string name = Convert.ToString(Get(d, "name"), CultureInfo.InvariantCulture);
+                if (string.IsNullOrEmpty(name) || name.IndexOf("flash", StringComparison.OrdinalIgnoreCase) < 0) { continue; }
+                bool canGenerate = false;
+                foreach (object method in AsList(Get(d, "supportedGenerationMethods")))
+                {
+                    if (Convert.ToString(method, CultureInfo.InvariantCulture) == "generateContent") { canGenerate = true; }
+                }
+                if (!canGenerate) { continue; }
+                if (name.StartsWith("models/", StringComparison.Ordinal)) { name = name.Substring(7); }
+                names.Add(name);
+            }
+            return names;
         }
 
         private static string Model
@@ -197,6 +223,12 @@ namespace EDUBox
         private static string Generate(string prompt, bool jsonOutput, bool useSearch, double temperature,
                                        List<KeyValuePair<string, string>> sources)
         {
+            return Generate(prompt, jsonOutput, useSearch, temperature, sources, 90000);
+        }
+
+        private static string Generate(string prompt, bool jsonOutput, bool useSearch, double temperature,
+                                       List<KeyValuePair<string, string>> sources, int timeoutMs)
+        {
             Dictionary<string, object> part = new Dictionary<string, object>();
             part["text"] = prompt;
             Dictionary<string, object> content = new Dictionary<string, object>();
@@ -217,7 +249,7 @@ namespace EDUBox
             }
 
             string url = "https://generativelanguage.googleapis.com/v1beta/models/" + Uri.EscapeDataString(Model) + ":generateContent";
-            string resp = Http("POST", url, Json().Serialize(body), ApiKey, 90000);
+            string resp = Http("POST", url, Json().Serialize(body), ApiKey, timeoutMs);
 
             Dictionary<string, object> root = AsDict(Json().DeserializeObject(resp));
             List<object> candidates = AsList(Get(root, "candidates"));

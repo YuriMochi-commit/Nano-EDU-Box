@@ -90,13 +90,32 @@ namespace EDUBox
             if (AiService.IsConfigured)
             {
                 Log("OK: Gemini key found (model: " + AiService.ModelName + ").");
+
+                System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
                 try
                 {
-                    Log("OK: Gemini answered: \"" + AiService.TestGemini() + "\".");
+                    List<string> models = AiService.ListFlashModels();
+                    Log("OK: Google reached in " + watch.ElapsedMilliseconds + " ms. Flash models this key can use: "
+                        + (models.Count == 0 ? "(none listed)" : string.Join(", ", models.Take(10).ToArray())) + ".");
+                    if (models.Count > 0 && !models.Contains(AiService.ModelName))
+                    {
+                        Log("NOTE: the model \"" + AiService.ModelName + "\" is not in that list. Set Gemini.Model in secrets.config to one of the names above.");
+                    }
                 }
                 catch (AiException ex)
                 {
-                    Log("FAIL: Gemini - " + ex.Message);
+                    Log("FAIL: Google could not be reached (" + watch.ElapsedMilliseconds + " ms) - " + ex.Message);
+                }
+
+                watch.Restart();
+                try
+                {
+                    string answer = AiService.TestGemini();
+                    Log("OK: Gemini answered \"" + answer + "\" in " + watch.ElapsedMilliseconds + " ms.");
+                }
+                catch (AiException ex)
+                {
+                    Log("FAIL: Gemini answer (" + watch.ElapsedMilliseconds + " ms) - " + ex.Message);
                 }
             }
             else
