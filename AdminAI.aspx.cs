@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Globalization;
 using System.Linq;
+using System.Text;
 using System.Web;
 using System.Web.UI;
 using System.Web.UI.WebControls;
@@ -44,6 +45,89 @@ namespace EDUBox
         // ------------------------------------------------------------------
         // helpers
         // ------------------------------------------------------------------
+
+        private readonly List<string> logLines = new List<string>();
+
+        private void Log(string line)
+        {
+            logLines.Add(line);
+        }
+
+        protected void Page_PreRender(object sender, EventArgs e)
+        {
+            if (logLines.Count == 0)
+            {
+                litLog.Text = "";
+                return;
+            }
+            StringBuilder sb = new StringBuilder();
+            sb.Append("<div class=\"log\">");
+            foreach (string line in logLines)
+            {
+                sb.Append("<div>").Append(HttpUtility.HtmlEncode(line)).Append("</div>");
+            }
+            sb.Append("</div>");
+            litLog.Text = sb.ToString();
+        }
+
+        private static string Short(string s, int max)
+        {
+            if (s == null) { return ""; }
+            s = s.Replace("\r", " ").Replace("\n", " ").Trim();
+            return s.Length <= max ? s : s.Substring(0, max) + "...";
+        }
+
+        private static bool IsChecked(FbDoc q)
+        {
+            object v;
+            return q.Fields.TryGetValue("aiImageChecked", out v) && v is bool && (bool)v;
+        }
+
+        protected void btnTestAi_Click(object sender, EventArgs e)
+        {
+            Server.ScriptTimeout = 180;
+
+            if (AiService.IsConfigured)
+            {
+                Log("OK: Gemini key found (model: " + AiService.ModelName + ").");
+                try
+                {
+                    Log("OK: Gemini answered: \"" + AiService.TestGemini() + "\".");
+                }
+                catch (AiException ex)
+                {
+                    Log("FAIL: Gemini - " + ex.Message);
+                }
+            }
+            else
+            {
+                Log("FAIL: Gemini key not found. secrets.config must be next to Web.config, named exactly secrets.config, and Web.config needs <appSettings file=\"secrets.config\">. Then stop and start the site again.");
+            }
+
+            try
+            {
+                int n = AiService.FindImages("elephant", 3).Count;
+                Log(n > 0
+                    ? "OK: Wikimedia Commons returned " + n + " picture(s) for \"elephant\"."
+                    : "WARN: Wikimedia Commons answered, but no usable picture came back for \"elephant\".");
+            }
+            catch (AiException ex)
+            {
+                Log("FAIL: Wikimedia Commons - " + ex.Message);
+            }
+
+            try
+            {
+                int waiting = FirebaseService.GetAll("aiDrafts", Token).Count;
+                Log("OK: Firebase is readable (" + waiting + " suggestion(s) waiting).");
+            }
+            catch (FirebaseException ex)
+            {
+                Log("FAIL: Firebase - " + ex.Message);
+            }
+
+            Msg("Test finished. Read the list above: every line should start with OK.", true);
+        }
 
         private void Run(Action action)
         {
@@ -167,13 +251,21 @@ namespace EDUBox
                 int tried = 0, created = 0, noPicture = 0;
                 string stopReason = "";
 
-                foreach (FbDoc q in FirebaseService.Query("questions", "gradeId", gradeId, Token))
+                List<FbDoc> gradeQuestions = FirebaseService.Query("questions", "gradeId", gradeId, Token);
+                int hasPicture = gradeQuestions.Count(x => x.Str("image").Length > 0);
+                int alreadyChecked = gradeQuestions.Count(x => x.Str("image").Length == 0 && IsChecked(x));
+                int hasWaiting = gradeQuestions.Count(x => x.Str("image").Length == 0 && waiting.Contains(x.Id));
+                Log("This grade has " + gradeQuestions.Count + " question(s): " + hasPicture + " already have a picture, "
+                    + alreadyChecked + " were checked before without a result, " + hasWaiting + " have suggestions waiting below.");
+
+                foreach (FbDoc q in gradeQuestions)
                 {
                     if (tried >= limit) { break; }
                     if (q.Str("image").Length > 0) { continue; }
-                    if (q.Fields.ContainsKey("aiImageChecked")) { continue; }
+                    if (IsChecked(q)) { continue; }
                     if (waiting.Contains(q.Id)) { continue; }
                     tried++;
+                    string shortQ = Short(q.Str("questionText"), 60);
 
                     try
                     {
@@ -183,6 +275,9 @@ namespace EDUBox
 
                         if (found.Count == 0)
                         {
+                            Log(skip
+                                ? shortQ + "  ->  skipped (the AI found no sensible picture for this question)"
+                                : shortQ + "  ->  searched \"" + keyword + "\", nothing usable found");
                             // remember it, so the next run does not try this question again
                             Dictionary<string, object> mark = new Dictionary<string, object>();
                             mark["aiImageChecked"] = true;
@@ -202,10 +297,12 @@ namespace EDUBox
                             f["credit"] = c.Credit;
                             FirebaseService.Create("aiDrafts", null, f, Token);
                         }
+                        Log(shortQ + "  ->  searched \"" + keyword + "\", " + found.Count + " picture(s) found");
                         created++;
                     }
                     catch (AiException ex)
                     {
+                        Log(shortQ + "  ->  ERROR: " + ex.Message);
                         stopReason = ex.Message;   // quota / key / network problem: stop instead of repeating it
                         break;
                     }
@@ -216,6 +313,27 @@ namespace EDUBox
                 if (stopReason.Length > 0) { summary += " Stopped early. " + stopReason; }
                 Msg(summary, stopReason.Length == 0);
                 BindAll();
+            });
+        }
+
+        protected void btnResetChecked_Click(object sender, EventArgs e)
+        {
+            Server.ScriptTimeout = 300;
+            Run(delegate
+            {
+                string gradeId = ddlImgGrade.SelectedValue;
+                if (!PageHelpers.IsSafeId(gradeId)) { Msg("Choose a grade first.", false); return; }
+
+                int n = 0;
+                foreach (FbDoc q in FirebaseService.Query("questions", "gradeId", gradeId, Token))
+                {
+                    if (!IsChecked(q) || q.Str("image").Length > 0) { continue; }
+                    Dictionary<string, object> f = new Dictionary<string, object>();
+                    f["aiImageChecked"] = false;
+                    FirebaseService.Update("questions", q.Id, f, Token);
+                    n++;
+                }
+                Msg(n + " question(s) will be tried again the next time you press \"Find pictures with AI\".", true);
             });
         }
 

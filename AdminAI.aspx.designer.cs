@@ -31,6 +31,24 @@ namespace EDUBox {
         protected global::System.Web.UI.WebControls.Label lblMsg;
         
         /// <summary>
+        /// litLog control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Literal litLog;
+        
+        /// <summary>
+        /// btnTestAi control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Button btnTestAi;
+        
+        /// <summary>
         /// pnlNoKey control.
         /// </summary>
         /// <remarks>
@@ -65,6 +83,15 @@ namespace EDUBox {
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.Button btnFindImages;
+        
+        /// <summary>
+        /// btnResetChecked control.
+        /// </summary>
+        /// <remarks>
+        /// Auto-generated field.
+        /// To modify move field declaration from designer file to code-behind file.
+        /// </remarks>
+        protected global::System.Web.UI.WebControls.Button btnResetChecked;
         
         /// <summary>
         /// rptImages control.

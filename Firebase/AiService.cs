@@ -78,6 +78,18 @@ namespace EDUBox
             }
         }
 
+        public static string ModelName
+        {
+            get { return Model; }
+        }
+
+        /// <summary>Tiny request used by the "Test AI connection" button.</summary>
+        public static string TestGemini()
+        {
+            string t = Generate("Reply with the single word OK.", false, false, 0.0, null);
+            return t.Length > 60 ? t.Substring(0, 60) : t;
+        }
+
         private static string Model
         {
             get
