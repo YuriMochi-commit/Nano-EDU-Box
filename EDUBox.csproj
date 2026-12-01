@@ -155,6 +155,9 @@
     <Content Include="EduNews.aspx" />
     <Content Include="LoginForm.aspx" />
     <Content Include="mapScript.js" />
+    <Content Include="site.css" />
+    <Content Include="site.js" />
+    <Content Include="back.css" />
     <Content Include="Scripts\myanmar-layout.js" />
     <Content Include="Scripts\typing-core.js" />
     <Content Include="MyanCharTypo.aspx" />

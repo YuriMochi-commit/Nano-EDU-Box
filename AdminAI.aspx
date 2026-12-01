@@ -105,7 +105,7 @@ h4.sub { margin: 20px 0 0; color: #52734D; }
             <a href="#sec-pics" class="submenu-item">Quiz pictures</a>
             <a href="#sec-typing" class="submenu-item">Typing paragraphs</a>
             <a href="#sec-news" class="submenu-item">Education information</a>
-            <a href="EduNews.aspx" target="_blank" class="menu-item"><i class="fas fa-newspaper"></i> View Education News</a>
+            <a href="EduNews.aspx" class="menu-item"><i class="fas fa-newspaper"></i> View Education News</a>
             <a href="LoginForm.aspx?logout=1" class="menu-item"><i class="fas fa-right-from-bracket"></i> Logout</a>
         </div>
 
@@ -227,7 +227,7 @@ h4.sub { margin: 20px 0 0; color: #52734D; }
                 <h3 class="section-title">3. Education information page</h3>
                 <p class="hint">
                     The AI searches the web (Google Search) for recent education information and writes short summaries with their sources.
-                    Check them, then press <b>Publish</b> to show them on the <a href="EduNews.aspx" target="_blank">Education News</a> page.
+                    Check them, then press <b>Publish</b> to show them on the <a href="EduNews.aspx">Education News</a> page.
                 </p>
                 <div class="form-row">
                     <div>

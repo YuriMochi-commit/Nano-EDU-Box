@@ -1,0 +1,7 @@
+/* Shared back button */
+/* Back button: real link, pill shape, same on every page */
+.header-icons { display: flex; align-items: center; margin: 16px 20px; }
+.back-btn { display: inline-flex; align-items: center; gap: 8px; background: #fff; color: #00712D !important; font-size: 16px !important; font-weight: 600; text-decoration: none; padding: 8px 16px; border-radius: 999px; box-shadow: 0 2px 6px rgba(0,0,0,.15); transition: transform .2s, box-shadow .2s; }
+.back-btn i { font-size: 18px; }
+.back-btn:hover { transform: translateX(-2px); box-shadow: 0 4px 10px rgba(0,0,0,.2); opacity: 1; }
+

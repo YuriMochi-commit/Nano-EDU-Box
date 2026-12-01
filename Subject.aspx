@@ -467,6 +467,7 @@
             opacity: 0.9;
         }
     </style>
+    <link rel="stylesheet" href="back.css" />
 </head>
 <body>
     <form id="form1" runat="server">
@@ -491,6 +492,8 @@
                             <ul class="dropdown-menu">
                                 <li><a href="index.aspx"><i class="fas fa-scroll"></i> Quiz</a></li>
                                 <li><a href="Typing.aspx"><i class="fas fa-font"></i> Typing</a></li>
+                                <li><a href="StateClickIntro.aspx"><i class="fas fa-map-location-dot"></i> Myanmar Map</a></li>
+                                <li><a href="EduNews.aspx"><i class="fas fa-newspaper"></i> Education News</a></li>
                             </ul>
                         </li>
                         <li><a href="#"><i class="fas fa-address-card"></i> About Us</a></li>
@@ -501,9 +504,7 @@
             </div>
         </header>
          <div class="header-icons">
-                    <a href="index.aspx" class="back-btn" onclick="goBack(); return false;">
-                        <i class="fa-solid fa-circle-left"></i>
-                    </a>
+                    <a href="index.aspx" class="back-btn"><i class="fa-solid fa-arrow-left"></i> Back</a>
         </div>
         <!-- Main Content Section -->
         <div class="container">
