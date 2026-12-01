@@ -42,6 +42,17 @@ namespace EDUBox
             return (string)ViewState[key] ?? "";
         }
 
+        /// <summary>Where the round back arrow goes: the subject list of the current grade.</summary>
+        protected string BackUrl
+        {
+            get
+            {
+                string grade = Request.QueryString["GradeId"];
+                if (PageHelpers.IsSafeId(grade)) { return "Subject.aspx?GradeId=" + Server.UrlEncode(grade); }
+                return "index.aspx";
+            }
+        }
+
         protected void Page_Load(object sender, EventArgs e)
         {
             if (!IsPostBack)

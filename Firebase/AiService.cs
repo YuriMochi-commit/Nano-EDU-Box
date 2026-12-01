@@ -86,16 +86,121 @@ namespace EDUBox
         /// <summary>Tiny request used by the "Test AI connection" button.</summary>
         public static string TestGemini()
         {
-            string t = Generate("Reply with the single word OK.", false, false, 0.0, null);
+            string t = Generate("Reply with the single word OK.", false, false, 0.0, null, 40000);
             return t.Length > 60 ? t.Substring(0, 60) : t;
         }
+
+        /// <summary>
+        /// Names of the "flash" models this key may use (quick request, used by the test button to
+        /// show whether Google can be reached and which model names are valid).
+        /// </summary>
+        public static List<string> ListFlashModels()
+        {
+            string resp = Http("GET", "https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", null, ApiKey, 20000);
+            Dictionary<string, object> root = AsDict(Json().DeserializeObject(resp));
+            List<string> names = new List<string>();
+            foreach (object m in AsList(Get(root, "models")))
+            {
+                Dictionary<string, object> d = AsDict(m);
+                string name = Convert.ToString(Get(d, "name"), CultureInfo.InvariantCulture);
+                if (string.IsNullOrEmpty(name) || name.IndexOf("flash", StringComparison.OrdinalIgnoreCase) < 0) { continue; }
+                string lower = name.ToLowerInvariant();
+                if (lower.Contains("tts") || lower.Contains("audio") || lower.Contains("image") || lower.Contains("live")
+                    || lower.Contains("native") || lower.Contains("robotics") || lower.Contains("computer") || lower.Contains("embed")) { continue; }
+                bool canGenerate = false;
+                foreach (object method in AsList(Get(d, "supportedGenerationMethods")))
+                {
+                    if (Convert.ToString(method, CultureInfo.InvariantCulture) == "generateContent") { canGenerate = true; }
+                }
+                if (!canGenerate) { continue; }
+                if (name.StartsWith("models/", StringComparison.Ordinal)) { name = name.Substring(7); }
+                names.Add(name);
+            }
+            return names;
+        }
+
+        private static string _workingModel;
 
         private static string Model
         {
             get
             {
+                if (!string.IsNullOrEmpty(_workingModel)) { return _workingModel; }
                 string m = ConfigurationManager.AppSettings["Gemini.Model"];
                 return string.IsNullOrWhiteSpace(m) ? "gemini-flash-latest" : m.Trim();
+            }
+        }
+
+        private static string PostModel(string model, string json, int timeoutMs)
+        {
+            string url = "https://generativelanguage.googleapis.com/v1beta/models/" + Uri.EscapeDataString(model) + ":generateContent";
+            return Http("POST", url, json, ApiKey, timeoutMs);
+        }
+
+        /// <summary>
+        /// Calls the configured model. If Google says the model is retired / not found / not allowed for
+        /// this key, asks Google which models the key can use and tries them (newest-looking first).
+        /// The first one that works is remembered until the app restarts.
+        /// </summary>
+        private static string PostWithFallback(string json, int timeoutMs)
+        {
+            string first = Model;
+            try
+            {
+                // "high demand" spikes are temporary: retry the same model a couple of times first
+                int attempt = 0;
+                while (true)
+                {
+                    try { return PostModel(first, json, timeoutMs); }
+                    catch (AiException busy)
+                    {
+                        bool isBusy = busy.Message.IndexOf("high demand", StringComparison.OrdinalIgnoreCase) >= 0
+                            || busy.Message.IndexOf("overloaded", StringComparison.OrdinalIgnoreCase) >= 0
+                            || busy.Message.IndexOf("try again later", StringComparison.OrdinalIgnoreCase) >= 0
+                            || busy.Message.IndexOf("(503)", StringComparison.OrdinalIgnoreCase) >= 0;
+                        if (!isBusy || attempt >= 2) { throw; }
+                        attempt++;
+                        System.Threading.Thread.Sleep(2000 * attempt);
+                    }
+                }
+            }
+            catch (AiException ex)
+            {
+                string m = ex.Message;
+                bool modelProblem = m.IndexOf("timed out", StringComparison.OrdinalIgnoreCase) >= 0
+                    || m.IndexOf("high demand", StringComparison.OrdinalIgnoreCase) >= 0
+                    || m.IndexOf("overloaded", StringComparison.OrdinalIgnoreCase) >= 0
+                    || m.IndexOf("try again later", StringComparison.OrdinalIgnoreCase) >= 0
+                    || m.IndexOf("no longer available", StringComparison.OrdinalIgnoreCase) >= 0
+                    || m.IndexOf("not found", StringComparison.OrdinalIgnoreCase) >= 0
+                    || m.IndexOf("not supported", StringComparison.OrdinalIgnoreCase) >= 0
+                    || m.IndexOf("(404)", StringComparison.OrdinalIgnoreCase) >= 0;
+                if (!modelProblem) { throw; }
+
+                List<string> names;
+                try { names = ListFlashModels(); }
+                catch (AiException) { throw ex; }
+
+                // newest-looking first: higher version numbers, "lite" last, previews/experimental last
+                names = names
+                    .Where(n => !string.Equals(n, first, StringComparison.OrdinalIgnoreCase))
+                    .OrderBy(n => n.IndexOf("preview", StringComparison.OrdinalIgnoreCase) >= 0 || n.IndexOf("exp", StringComparison.OrdinalIgnoreCase) >= 0 ? 1 : 0)
+                    .ThenBy(n => n.IndexOf("lite", StringComparison.OrdinalIgnoreCase) >= 0 ? 1 : 0)
+                    .ThenByDescending(n => n, StringComparer.OrdinalIgnoreCase)
+                    .Take(4).ToList();
+
+                string lastError = ex.Message;
+                foreach (string candidate in names)
+                {
+                    try
+                    {
+                        string r = PostModel(candidate, json, Math.Min(timeoutMs, 30000));
+                        _workingModel = candidate;
+                        return r;
+                    }
+                    catch (AiException ex2) { lastError = ex2.Message; }
+                }
+                throw new AiException(lastError + " (also tried: " + (names.Count == 0 ? "no other models listed for this key" : string.Join(", ", names)) + ")");
             }
         }
 
@@ -197,6 +302,12 @@ namespace EDUBox
         private static string Generate(string prompt, bool jsonOutput, bool useSearch, double temperature,
                                        List<KeyValuePair<string, string>> sources)
         {
+            return Generate(prompt, jsonOutput, useSearch, temperature, sources, 90000);
+        }
+
+        private static string Generate(string prompt, bool jsonOutput, bool useSearch, double temperature,
+                                       List<KeyValuePair<string, string>> sources, int timeoutMs)
+        {
             Dictionary<string, object> part = new Dictionary<string, object>();
             part["text"] = prompt;
             Dictionary<string, object> content = new Dictionary<string, object>();
@@ -205,6 +316,7 @@ namespace EDUBox
             Dictionary<string, object> config = new Dictionary<string, object>();
             config["temperature"] = temperature;
             if (jsonOutput) { config["responseMimeType"] = "application/json"; }
+            config["responseModalities"] = new object[] { "TEXT" };
 
             Dictionary<string, object> body = new Dictionary<string, object>();
             body["contents"] = new object[] { content };
@@ -216,8 +328,7 @@ namespace EDUBox
                 body["tools"] = new object[] { tool };
             }
 
-            string url = "https://generativelanguage.googleapis.com/v1beta/models/" + Uri.EscapeDataString(Model) + ":generateContent";
-            string resp = Http("POST", url, Json().Serialize(body), ApiKey, 90000);
+            string resp = PostWithFallback(Json().Serialize(body), timeoutMs);
 
             Dictionary<string, object> root = AsDict(Json().DeserializeObject(resp));
             List<object> candidates = AsList(Get(root, "candidates"));
@@ -233,7 +344,10 @@ namespace EDUBox
             Dictionary<string, object> cc = AsDict(Get(cand, "content"));
             foreach (object p in AsList(Get(cc, "parts")))
             {
-                string t = Convert.ToString(Get(AsDict(p), "text"), CultureInfo.InvariantCulture);
+                Dictionary<string, object> pd = AsDict(p);
+                object thought = Get(pd, "thought");
+                if (thought is bool && (bool)thought) { continue; }
+                string t = Convert.ToString(Get(pd, "text"), CultureInfo.InvariantCulture);
                 if (!string.IsNullOrEmpty(t)) { text.Append(t); }
             }
 
@@ -252,7 +366,12 @@ namespace EDUBox
             }
 
             string result = text.ToString().Trim();
-            if (result.Length == 0) { throw new AiException("The AI answered with empty text. Please try again."); }
+            if (result.Length == 0)
+            {
+                string fr = Convert.ToString(Get(cand, "finishReason"), CultureInfo.InvariantCulture);
+                string raw = resp.Length > 400 ? resp.Substring(0, 400) : resp;
+                throw new AiException("The AI answered with empty text (finishReason: " + fr + "). Raw: " + raw);
+            }
             return result;
         }
 
