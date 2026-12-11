@@ -3,6 +3,22 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <script>
+        // After a dropdown posts the page back, show the section you were on straight away
+        // (otherwise the Dashboard flashes first). Removed again by showSection().
+        (function () {
+            try {
+                var id = localStorage.getItem('activeSection');
+                var ref = (document.referrer || '').split('#')[0].split('?')[0].toLowerCase();
+                if (id && /^[A-Za-z0-9-]+$/.test(id) && ref.indexOf('admindashboard.aspx') > -1) {
+                    var st = document.createElement('style');
+                    st.id = 'preSection';
+                    st.textContent = '.content-section{display:none!important}#' + id + '{display:block!important}';
+                    document.head.appendChild(st);
+                }
+            } catch (e) { }
+        })();
+    </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Dashboard</title>
@@ -884,6 +900,8 @@ body {
        // Show a specific section
        // ===============================
        function showSection(sectionId) {
+           var pre = document.getElementById('preSection');
+           if (pre && pre.parentNode) { pre.parentNode.removeChild(pre); }
            // Hide all sections
            document.querySelectorAll('.content-section').forEach(function(sec){  sec.style.display = 'none'});
 
