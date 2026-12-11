@@ -17,6 +17,7 @@ namespace EDUBox
 
         protected void Session_Start(object sender, EventArgs e)
         {
+            VisitTracker.Track(Context);
 
         }
 

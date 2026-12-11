@@ -208,6 +208,7 @@
       <DependentUpon>EduNews.aspx</DependentUpon>
     </Compile>
     <Compile Include="Firebase\PageHelpers.cs" />
+    <Compile Include="Firebase\VisitTracker.cs" />
     <Compile Include="Firebase\SeedData.cs" />
     <Compile Include="Global.asax.cs">
       <DependentUpon>Global.asax</DependentUpon>

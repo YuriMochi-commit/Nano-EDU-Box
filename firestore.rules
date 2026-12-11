@@ -38,6 +38,16 @@ service cloud.firestore {
       allow read, update, delete: if isAdmin();
     }
 
+    // Visit counter: the website may add one small visit record; only admins may read it. No edits or deletes by visitors.
+    match /visits/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['visitorId','day','page','createdAt'])
+                    && request.resource.data.visitorId is string && request.resource.data.visitorId.size() <= 40
+                    && request.resource.data.day is string && request.resource.data.day.size() == 10
+                    && request.resource.data.page is string && request.resource.data.page.size() <= 60;
+      allow read: if isAdmin();
+      allow update, delete: if false;
+    }
+
     // Who is an admin. Create  admins/{uid}  by hand in the console (see FIREBASE_SETUP.md).
     match /admins/{uid} {
       allow get: if request.auth != null && request.auth.uid == uid;   // you can check yourself

@@ -619,6 +619,31 @@ body {
                         <h3><asp:Label ID="lblGradeCount" runat="server" Text="0" /></h3>
                         <p>Grade</p>
                     </div>
+                    <div class="card stat-card">
+                        <i class="fas fa-eye"></i>
+                        <h3><asp:Label ID="lblVisitorsToday" runat="server" Text="0" /></h3>
+                        <p>Visitors today</p>
+                    </div>
+                    <div class="card stat-card">
+                        <i class="fas fa-users"></i>
+                        <h3><asp:Label ID="lblVisitors7" runat="server" Text="0" /></h3>
+                        <p>Visitors (7 days)</p>
+                    </div>
+                    <div class="card stat-card">
+                        <i class="fas fa-chart-line"></i>
+                        <h3><asp:Label ID="lblVisitsTotal" runat="server" Text="0" /></h3>
+                        <p>Visits (all time)</p>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3 class="section-title">Website visitors (last 7 days)</h3>
+                    <p style="color:#666;font-size:13px;">A &quot;visitor&quot; is one browser or phone; a &quot;visit&quot; is one session. Admin pages and search-engine bots are not counted. Dates use Myanmar time.</p>
+                    <table style="width:100%;border-collapse:collapse;margin-top:8px;">
+                        <tr style="text-align:left;border-bottom:2px solid #ddd;"><th style="padding:6px;">Date</th><th style="padding:6px;">Visitors</th><th style="padding:6px;">Visits</th></tr>
+                        <asp:Literal ID="litVisitDays" runat="server" />
+                    </table>
+                    <div style="margin-top:8px;"><asp:Label ID="lblVisitMsg" runat="server" /></div>
                 </div>
                 
                <div class="card">

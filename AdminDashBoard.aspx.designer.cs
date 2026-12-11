@@ -56,6 +56,21 @@ namespace EDUBox {
         /// To modify move field declaration from designer file to code-behind file.
         /// </remarks>
         protected global::System.Web.UI.WebControls.Label lblGradeCount;
+
+        /// <summary>lblVisitorsToday control.</summary>
+        protected global::System.Web.UI.WebControls.Label lblVisitorsToday;
+
+        /// <summary>lblVisitors7 control.</summary>
+        protected global::System.Web.UI.WebControls.Label lblVisitors7;
+
+        /// <summary>lblVisitsTotal control.</summary>
+        protected global::System.Web.UI.WebControls.Label lblVisitsTotal;
+
+        /// <summary>litVisitDays control.</summary>
+        protected global::System.Web.UI.WebControls.Literal litVisitDays;
+
+        /// <summary>lblVisitMsg control.</summary>
+        protected global::System.Web.UI.WebControls.Label lblVisitMsg;
         
         /// <summary>
         /// txtQuestion control.

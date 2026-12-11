@@ -127,6 +127,27 @@ namespace EDUBox
             lblGradeCount.Text = CountOf("grades").ToString();
             lblSubjectCount.Text = CountOf("subjects").ToString();
 
+            try
+            {
+                VisitTracker.Summary v = VisitTracker.Load(Token);
+                lblVisitorsToday.Text = v.VisitorsToday.ToString();
+                lblVisitors7.Text = v.Visitors7.ToString();
+                lblVisitsTotal.Text = v.TotalVisits.ToString();
+                System.Text.StringBuilder rows = new System.Text.StringBuilder();
+                foreach (VisitTracker.DayStat d in v.Days)
+                {
+                    rows.Append("<tr style=\"border-bottom:1px solid #eee;\"><td style=\"padding:6px;\">").Append(d.Day)
+                        .Append("</td><td style=\"padding:6px;\">").Append(d.Visitors)
+                        .Append("</td><td style=\"padding:6px;\">").Append(d.Visits).Append("</td></tr>");
+                }
+                litVisitDays.Text = rows.ToString();
+            }
+            catch (Exception ex)
+            {
+                lblVisitMsg.Text = "Visitor numbers could not be loaded: " + Server.HtmlEncode(ex.Message)
+                    + " (did you publish the new firestore.rules?)";
+            }
+
             // "monthly tests" = number of different (subject, test) pairs that have questions
             lblMonthlyTestCount.Text = questions
                 .Select(q => q.Str("subjectId") + "|" + q.Str("testCode"))
