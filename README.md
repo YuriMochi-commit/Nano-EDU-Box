@@ -1,3 +1,3 @@
 For Admin 
-wanwan246785@gmail.com
-wanwan123
+/ Gmail - wanwan246785@gmail.com 
+/ Password - wanwan123
